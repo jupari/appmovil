@@ -58,6 +58,8 @@ flutter doctor
 
 ## 🚀 Instalación y Configuración
 
+### Modo Normal (con Backend)
+
 1. **Clona el repositorio:**
 
    ```bash
@@ -71,19 +73,44 @@ flutter doctor
    flutter pub get
    ```
 
-3. **Configura las variables de entorno** (URL del backend, credenciales, etc.) en el archivo correspondiente dentro de `lib/config/` o en un archivo `.env`.
+3. **Configura el backend:** Edita `dart-define.dev.json` con la URL de tu backend:
+
+   ```json
+   {
+     "API_BASE_URL": "http://192.168.1.100:8000/api/v1"
+   }
+   ```
 
 4. **Ejecuta la aplicación:**
 
    ```bash
-   flutter run
+   flutter run --dart-define-from-file=dart-define.dev.json
    ```
 
-   Para un dispositivo específico:
+### Modo Mock (sin Backend)
+
+Para probar la UI sin conexión a servidor:
+
+1. **Ejecuta con el archivo mock:**
 
    ```bash
-   flutter run -d <device_id>
+   flutter run --dart-define-from-file=dart-define.mock.json
    ```
+
+2. **Credenciales de prueba disponibles:**
+
+   | Email | Password | Rol | Permisos |
+   |-------|----------|-----|----------|
+   | admin@sysworks.com | admin123 | Admin | Acceso total (talleres 1, 2, 3) |
+   | operario@sysworks.com | operario123 | Operario | Solo lectura y registro de operaciones (taller 1) |
+   | supervisor@sysworks.com | supervisor123 | Supervisor | Lectura, operaciones y reportes (talleres 1, 2) |
+
+3. **Datos mock disponibles:**
+   - 3 Talleres con órdenes de producción
+   - 12+ Órdenes con diferentes estados (pendiente, en progreso, completada)
+   - 8 Actividades (costura, planchado, bordado, etc.)
+   - 8 Operarios
+   - 7 Tipos de daño
 
 ---
 

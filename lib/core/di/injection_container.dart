@@ -6,6 +6,7 @@ import 'package:logger/logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sysworks_talleres/core/auth/biometric_service.dart';
+import 'package:sysworks_talleres/core/config/app_config.dart';
 import 'package:sysworks_talleres/core/network/api_client.dart';
 import 'package:sysworks_talleres/core/network/interceptors/auth_interceptor.dart';
 import 'package:sysworks_talleres/core/network/network_info.dart';
@@ -19,6 +20,7 @@ import 'package:sysworks_talleres/core/sync/presentation/bloc/sync_bloc.dart';
 import 'package:sysworks_talleres/core/sync/sync_manager.dart';
 import 'package:sysworks_talleres/features/auth/data/datasources/auth_local_datasource.dart';
 import 'package:sysworks_talleres/features/auth/data/datasources/auth_remote_datasource.dart';
+import 'package:sysworks_talleres/features/auth/data/datasources/auth_remote_datasource_mock.dart';
 import 'package:sysworks_talleres/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:sysworks_talleres/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sysworks_talleres/features/auth/domain/usecases/get_current_user_usecase.dart';
@@ -28,12 +30,14 @@ import 'package:sysworks_talleres/features/auth/presentation/bloc/auth_bloc.dart
 import 'package:sysworks_talleres/features/auth/presentation/bloc/auth_event.dart';
 import 'package:sysworks_talleres/features/orders/data/datasources/orders_local_datasource.dart';
 import 'package:sysworks_talleres/features/orders/data/datasources/orders_remote_datasource.dart';
+import 'package:sysworks_talleres/features/orders/data/datasources/orders_remote_datasource_mock.dart';
 import 'package:sysworks_talleres/features/orders/data/repositories/orders_repository_impl.dart';
 import 'package:sysworks_talleres/features/orders/domain/repositories/orders_repository.dart';
 import 'package:sysworks_talleres/features/orders/domain/usecases/get_orders_by_workshop_usecase.dart';
 import 'package:sysworks_talleres/features/orders/presentation/bloc/orders_bloc.dart';
 import 'package:sysworks_talleres/features/workshops/data/datasources/workshops_local_datasource.dart';
 import 'package:sysworks_talleres/features/workshops/data/datasources/workshops_remote_datasource.dart';
+import 'package:sysworks_talleres/features/workshops/data/datasources/workshops_remote_datasource_mock.dart';
 import 'package:sysworks_talleres/features/workshops/data/repositories/workshops_repository_impl.dart';
 import 'package:sysworks_talleres/features/workshops/domain/repositories/workshops_repository.dart';
 import 'package:sysworks_talleres/features/workshops/domain/usecases/get_workshop_detail_usecase.dart';
@@ -41,6 +45,7 @@ import 'package:sysworks_talleres/features/workshops/domain/usecases/get_worksho
 import 'package:sysworks_talleres/features/workshops/presentation/bloc/workshops_bloc.dart';
 import 'package:sysworks_talleres/features/catalog/data/datasources/catalog_local_datasource.dart';
 import 'package:sysworks_talleres/features/catalog/data/datasources/catalog_remote_datasource.dart';
+import 'package:sysworks_talleres/features/catalog/data/datasources/catalog_remote_datasource_mock.dart';
 import 'package:sysworks_talleres/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:sysworks_talleres/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:sysworks_talleres/features/catalog/domain/usecases/get_activities_usecase.dart';
@@ -121,7 +126,9 @@ Future<void> init() async {
 
 void _registerAuthFeature() {
   sl.registerLazySingleton<AuthRemoteDataSource>(
-    () => AuthRemoteDataSourceImpl(sl<ApiClient>()),
+    () => AppConfig.enableMockMode
+        ? AuthRemoteDataSourceMock()
+        : AuthRemoteDataSourceImpl(sl<ApiClient>()),
   );
 
   sl.registerLazySingleton<AuthLocalDataSource>(
@@ -156,7 +163,9 @@ void _registerAuthFeature() {
 
 void _registerWorkshopsFeature() {
   sl.registerLazySingleton<WorkshopsRemoteDataSource>(
-    () => WorkshopsRemoteDataSourceImpl(sl<ApiClient>()),
+    () => AppConfig.enableMockMode
+        ? WorkshopsRemoteDataSourceMock()
+        : WorkshopsRemoteDataSourceImpl(sl<ApiClient>()),
   );
 
   sl.registerLazySingleton<WorkshopsLocalDataSource>(
@@ -186,7 +195,9 @@ void _registerWorkshopsFeature() {
 
 void _registerOrdersFeature() {
   sl.registerLazySingleton<OrdersRemoteDataSource>(
-    () => OrdersRemoteDataSourceImpl(sl<ApiClient>()),
+    () => AppConfig.enableMockMode
+        ? OrdersRemoteDataSourceMock()
+        : OrdersRemoteDataSourceImpl(sl<ApiClient>()),
   );
 
   sl.registerLazySingleton<OrdersLocalDataSource>(
@@ -270,7 +281,9 @@ void _registerSyncFeature() {
 
 void _registerCatalogFeature() {
   sl.registerLazySingleton<CatalogRemoteDataSource>(
-    () => CatalogRemoteDataSourceImpl(sl<ApiClient>()),
+    () => AppConfig.enableMockMode
+        ? CatalogRemoteDataSourceMock()
+        : CatalogRemoteDataSourceImpl(sl<ApiClient>()),
   );
 
   sl.registerLazySingleton<CatalogLocalDataSource>(

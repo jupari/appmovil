@@ -63,6 +63,13 @@ abstract final class AppConfig {
     defaultValue: false,
   );
 
+  /// Modo mock: usa datasources falsos sin backend real.
+  /// Útil para desarrollo de UI sin servidor disponible.
+  static const bool enableMockMode = bool.fromEnvironment(
+    'ENABLE_MOCK_MODE',
+    defaultValue: false,
+  );
+
   // ─── Nombre visible del ambiente ──────────────────────────────────────────
   static String get displayName => switch (environment) {
         AppEnvironment.development => 'DEV',

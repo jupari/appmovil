@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:sysworks_talleres/app/router/app_router.dart';
@@ -13,6 +14,7 @@ import 'package:sysworks_talleres/features/auth/presentation/bloc/auth_bloc.dart
 import 'package:sysworks_talleres/features/auth/presentation/bloc/auth_event.dart';
 import 'package:sysworks_talleres/features/auth/presentation/bloc/auth_state.dart';
 import 'package:sysworks_talleres/features/auth/presentation/widgets/session_expired_dialog.dart';
+
 
 /// Root de la aplicación como StatefulWidget para poder crear el
 /// GoRouter con referencia al stream del AuthBloc (evita el
@@ -78,7 +80,16 @@ class _SysWorksAppState extends State<SysWorksApp> {
           darkTheme: AppTheme.dark(),
           themeMode: ThemeMode.system,
           routerConfig: AppRouter.createRouter(_routerRefreshStream),
-          supportedLocales: const [Locale('es', 'CO')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [
+            Locale('es'),
+            Locale('es', 'CO'),
+            Locale('en'),
+          ],
           locale: const Locale('es', 'CO'),
         ),
       ),
