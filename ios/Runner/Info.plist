@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>SysWorks Talleres</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>sysworks_talleres</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(FLUTTER_BUILD_NAME)</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+
+	<!-- ══════════════════════════════════════════════════════════════════
+	     PERMISOS — Requeridos por App Store Review Guidelines
+	     Las descripciones deben explicar el uso real al usuario.
+	════════════════════════════════════════════════════════════════════ -->
+
+	<!-- Cámara: captura de evidencias fotográficas de operaciones -->
+	<key>NSCameraUsageDescription</key>
+	<string>SysWorks Talleres usa la cámara para capturar evidencias fotográficas de las operaciones de producción y prendas dañadas.</string>
+
+	<!-- Galería (lectura): seleccionar fotos existentes como evidencia -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SysWorks Talleres accede a la galería para seleccionar imágenes como evidencias de operaciones de producción.</string>
+
+	<!-- Galería (escritura): guardar capturas de la app (opcional) -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>SysWorks Talleres puede guardar imágenes de evidencias en tu galería.</string>
+
+	<!-- Face ID: acceso simplificado y seguro para coordinadores -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>SysWorks Talleres usa Face ID para que puedas iniciar sesión de forma segura y rápida sin ingresar tu contraseña.</string>
+
+	<!-- ══════════════════════════════════════════════════════════════════
+	     BACKGROUND MODES — Sincronización offline con el backend
+	════════════════════════════════════════════════════════════════════ -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<!-- Permite que WorkManager ejecute tareas de sync en background -->
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
+
+	<!-- ══════════════════════════════════════════════════════════════════
+	     ESCENA / NAVEGACIÓN
+	════════════════════════════════════════════════════════════════════ -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>UIWindowScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>flutter</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+	<key>UILaunchStoryboardName</key>
+	<string>LaunchScreen</string>
+	<key>UIMainStoryboardFile</key>
+	<string>Main</string>
+
+	<!-- ══════════════════════════════════════════════════════════════════
+	     ORIENTACIONES — Solo portrait (app operacional de planta)
+	     Consistente con SystemChrome.setPreferredOrientations() en main.dart
+	════════════════════════════════════════════════════════════════════ -->
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+	</array>
+</dict>
+</plist>

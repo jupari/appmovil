@@ -1,0 +1,8 @@
+{
+  "_comment": "Copia este archivo, renómbralo a dart-define.dev.json / staging / prod y completa los valores.",
+  "APP_ENV": "development",
+  "API_BASE_URL": "http://TU_IP_LOCAL:8000/api/v1",
+  "CONNECT_TIMEOUT_MS": 15000,
+  "RECEIVE_TIMEOUT_MS": 30000,
+  "ENABLE_AI_FEATURES": false
+}

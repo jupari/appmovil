@@ -1,0 +1,27 @@
+# key.properties — PLANTILLA PARA FIRMA DE RELEASE
+#
+# ══════════════════════════════════════════════════════════════════════════════
+# INSTRUCCIONES:
+# 1. Copia este archivo y renómbralo a: android/key.properties
+# 2. Completa los valores con tus datos reales
+# 3. key.properties está en .gitignore — NUNCA lo commitees al repositorio
+# 4. Guarda este archivo en un lugar seguro (gestor de contraseñas, vault, etc.)
+#
+# GENERAR EL KEYSTORE:
+#   keytool -genkey -v \
+#     -keystore sysworks_talleres.jks \
+#     -keyalg RSA \
+#     -keysize 2048 \
+#     -validity 10000 \
+#     -alias sysworks_key \
+#     -storepass TU_STORE_PASSWORD \
+#     -keypass TU_KEY_PASSWORD \
+#     -dname "CN=SysWorks, OU=Mobile, O=TuEmpresa, L=TuCiudad, S=TuDpto, C=CO"
+#
+# Mueve el archivo .jks a android/app/ (ya está en .gitignore por extensión *.jks)
+# ══════════════════════════════════════════════════════════════════════════════
+
+storePassword=TU_STORE_PASSWORD_AQUI
+keyPassword=TU_KEY_PASSWORD_AQUI
+keyAlias=sysworks_key
+storeFile=app/sysworks_talleres.jks

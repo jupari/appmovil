@@ -1,0 +1,36 @@
+flutter_native_splash:
+  # ─── Color de fondo del splash ─────────────────────────────────────────────
+  # Modo claro: azul industrial (AppColors.primary)
+  color: "#1565C0"
+  # Modo oscuro: azul profundo
+  color_dark: "#003C8F"
+
+  # ─── Logo centrado ─────────────────────────────────────────────────────────
+  # Coloca tu logo blanco en: assets/images/splash_logo.png
+  # Recomendado: 300x300px, PNG con fondo transparente, color blanco
+  image: assets/images/splash_logo.png
+  image_dark: assets/images/splash_logo.png
+
+  # ─── Dimensiones del logo ──────────────────────────────────────────────────
+  # Porcentaje relativo al ancho de pantalla
+  android_gravity: center
+  ios_content_mode: center
+
+  # ─── Duración mínima (solo Android) ───────────────────────────────────────
+  android_disable_fullscreen: false
+
+  # ─── iOS ───────────────────────────────────────────────────────────────────
+  ios: true
+  ios_content_mode: center
+
+  # ─── Android ──────────────────────────────────────────────────────────────
+  android: true
+  android_12:
+    # Android 12+ usa un splash nativo distinto
+    image: assets/images/splash_logo.png
+    icon_background_color: "#1565C0"
+    icon_background_color_dark: "#003C8F"
+    image_dark: assets/images/splash_logo.png
+
+  # ─── Web (deshabilitado) ──────────────────────────────────────────────────
+  web: false

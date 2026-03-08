@@ -117,3 +117,21 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+
+# SysWorks-Talleres: secretos y archivos sensibles
+.env
+.env.*
+*.env
+!*.env.example
+# Ignorar SOLO producción (dev y staging están rastreados — no tienen secretos)
+dart-define.json
+dart-define.prod.json
+
+# Archivos generados por code generation (Drift, Freezed, json_serializable)
+*.g.dart
+*.freezed.dart
+*.drift.dart
+
+# Keystore — NUNCA en el repositorio
+*.keystore
+key.properties

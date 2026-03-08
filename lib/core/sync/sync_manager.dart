@@ -1,0 +1,189 @@
+import 'dart:convert';
+
+import 'package:logger/logger.dart';
+import 'package:uuid/uuid.dart';
+
+import 'package:sysworks_talleres/core/constants/api_endpoints.dart';
+import 'package:sysworks_talleres/core/network/api_client.dart';
+import 'package:sysworks_talleres/core/network/network_info.dart';
+import 'package:sysworks_talleres/core/sync/domain/entities/sync_item.dart';
+import 'package:sysworks_talleres/core/sync/domain/entities/sync_stats.dart';
+import 'package:sysworks_talleres/core/sync/domain/repositories/sync_queue_repository.dart';
+
+/// Resultado de un ciclo de sincronización.
+class SyncResult {
+  final int synced;
+  final int failed;
+  final bool wasOffline;
+  final bool nothingToSync;
+
+  const SyncResult({
+    required this.synced,
+    required this.failed,
+    this.wasOffline = false,
+    this.nothingToSync = false,
+  });
+
+  factory SyncResult.offline() =>
+      const SyncResult(synced: 0, failed: 0, wasOffline: true);
+
+  factory SyncResult.empty() =>
+      const SyncResult(synced: 0, failed: 0, nothingToSync: true);
+
+  bool get hasSuccess => synced > 0;
+  bool get allFailed => failed > 0 && synced == 0;
+}
+
+/// Orquestador de la sincronización offline → servidor.
+///
+/// Responsabilidades:
+///  - [enqueue]       Encolar operaciones pendientes grabadas offline.
+///  - [processQueue]  Procesar cola en ciclos (llamado por background worker o manualmente).
+///  - [retryFailed]   Reintentar items fallidos.
+///  - [getStats]      Obtener contadores para la UI.
+class SyncManager {
+  final SyncQueueRepository _repo;
+  final ApiClient _apiClient;
+  final NetworkInfo _networkInfo;
+  final Logger _logger;
+
+  static const _uuid = Uuid();
+
+  SyncManager({
+    required SyncQueueRepository repo,
+    required ApiClient apiClient,
+    required NetworkInfo networkInfo,
+    required Logger logger,
+  })  : _repo = repo,
+        _apiClient = apiClient,
+        _networkInfo = networkInfo,
+        _logger = logger;
+
+  // ─── Enqueue ───────────────────────────────────────────────────────────────
+
+  /// Encola un elemento para sincronizar.
+  ///
+  /// [entityType]    'operation' | 'damaged_garment' | 'evidence'
+  /// [entityLocalId] UUID local del registro
+  /// [action]        'create' | 'update' | 'delete'
+  /// [payload]       Datos a enviar a la API (se serializa a JSON)
+  Future<void> enqueue({
+    required String entityType,
+    required String entityLocalId,
+    required String action,
+    required Map<String, dynamic> payload,
+  }) async {
+    final item = SyncItem(
+      id: _uuid.v4(),
+      entityType: entityType,
+      entityLocalId: entityLocalId,
+      action: action,
+      payload: jsonEncode(payload),
+      status: 'pending',
+      retryCount: 0,
+      createdAt: DateTime.now(),
+    );
+    await _repo.enqueue(item);
+    _logger.d('[SyncManager] Enqueued $entityType/$action → ${item.id}');
+  }
+
+  // ─── Process ──────────────────────────────────────────────────────────────
+
+  /// Ejecuta un ciclo completo de sincronización.
+  ///
+  /// Agrupa items pendientes por tipo de entidad y los envía en lote al servidor.
+  /// Llamado por el background worker y por `triggerImmediateSync`.
+  Future<SyncResult> processQueue() async {
+    final isOnline = await _networkInfo.isConnected;
+    if (!isOnline) {
+      _logger.d('[SyncManager] Offline — skip processQueue');
+      return SyncResult.offline();
+    }
+
+    final pending = await _repo.getPending();
+    if (pending.isEmpty) {
+      _logger.d('[SyncManager] Nothing to sync');
+      return SyncResult.empty();
+    }
+
+    _logger.i('[SyncManager] Processing ${pending.length} items');
+
+    int synced = 0;
+    int failed = 0;
+
+    // ─── Operaciones ────────────────────────────────────────────────────────
+    final operations =
+        pending.where((i) => i.entityType == 'operation').toList();
+    if (operations.isNotEmpty) {
+      final r = await _syncBatch(
+        items: operations,
+        endpoint: ApiEndpoints.operationsBulk,
+        payloadKey: 'operations',
+      );
+      synced += r.synced;
+      failed += r.failed;
+    }
+
+    // ─── Prendas dañadas ─────────────────────────────────────────────────────
+    final damagedGarments =
+        pending.where((i) => i.entityType == 'damaged_garment').toList();
+    if (damagedGarments.isNotEmpty) {
+      final r = await _syncBatch(
+        items: damagedGarments,
+        endpoint: ApiEndpoints.damagedGarmentsBulk,
+        payloadKey: 'damaged_garments',
+      );
+      synced += r.synced;
+      failed += r.failed;
+    }
+
+    // ─── Evidencias (upload individual, se gestiona en Fase 9) ──────────────
+
+    _logger.i('[SyncManager] Done — synced=$synced, failed=$failed');
+    return SyncResult(synced: synced, failed: failed);
+  }
+
+  // ─── Helpers ──────────────────────────────────────────────────────────────
+
+  Future<({int synced, int failed})> _syncBatch({
+    required List<SyncItem> items,
+    required String endpoint,
+    required String payloadKey,
+  }) async {
+    // Marcar todos como 'processing'
+    for (final item in items) {
+      await _repo.markProcessing(item.id);
+    }
+
+    try {
+      final payloads = items
+          .map((i) => jsonDecode(i.payload) as Map<String, dynamic>)
+          .toList();
+
+      await _apiClient.post(endpoint, data: {payloadKey: payloads});
+
+      // Éxito — marcar todos completados
+      for (final item in items) {
+        await _repo.markCompleted(item.id);
+      }
+      return (synced: items.length, failed: 0);
+    } catch (e) {
+      _logger.w('[SyncManager] Batch $endpoint failed: $e');
+      for (final item in items) {
+        await _repo.markFailed(item.id, e.toString());
+      }
+      return (synced: 0, failed: items.length);
+    }
+  }
+
+  // ─── Retry & Stats ────────────────────────────────────────────────────────
+
+  /// Mueve todos los items 'failed' de vuelta a 'pending' para reintento.
+  Future<void> retryFailed() => _repo.resetFailedItems();
+
+  /// Estadísticas actuales de la cola.
+  Future<SyncStats> getStats() => _repo.getStats();
+
+  /// Limpia registros completados (ejecutar periódicamente).
+  Future<void> clearCompleted() => _repo.clearCompleted();
+}

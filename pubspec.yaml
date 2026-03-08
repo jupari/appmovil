@@ -1,0 +1,68 @@
+name: sysworks_talleres
+description: SysWorks-Talleres - Registro de avances en líneas de producción textil.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  go_router: ^13.2.0
+  flutter_bloc: ^8.1.5
+  equatable: ^2.0.5
+  dio: ^5.4.3
+  flutter_secure_storage: ^9.2.2
+  shared_preferences: ^2.3.2
+  intl: ^0.19.0
+  get_it: ^7.7.0
+  connectivity_plus: ^6.0.3
+  internet_connection_checker_plus: ^2.4.0
+  pretty_dio_logger: ^1.4.0
+  path_provider: ^2.1.3
+  path: ^1.9.0
+  # ─── SQLite (cola de sync offline) ───────────────────────────────────────────
+  sqflite: ^2.3.3
+  sqlite3_flutter_libs: ^0.5.24
+  # Manejo funcional de errores ───────────────────────────────────────────
+  dartz: ^0.10.1
+  # ─── IDs únicos para registros offline ────────────────────────────────────
+  uuid: ^4.4.0
+  # ─── Tareas en background (sync) ──────────────────────────────────────────
+  workmanager: ^0.9.0
+  # ─── Cámara y fotos ────────────────────────────────────────────────────────
+  image_picker: ^1.1.2
+  image: ^4.1.7
+    # ─── Scanner QR y código de barras ────────────────────────────────────────
+  mobile_scanner: ^5.2.1
+  # ─── Biometría ─────────────────────────────────────────────────────────────
+  local_auth: ^2.3.0
+  # ─── UI y UX ───────────────────────────────────────────────────────────────
+  flutter_svg: ^2.0.10+1
+  shimmer: ^3.0.0
+  lottie: ^3.1.2
+  flutter_slidable: ^3.1.0
+  cached_network_image: ^3.3.1
+  # ─── Utilidades ────────────────────────────────────────────────────────────
+  logger: ^2.3.0
+  package_info_plus: ^8.0.2
+  device_info_plus: ^10.1.2
+  permission_handler: ^11.3.1
+
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  bloc_test: ^9.1.7
+  mocktail: ^1.0.4
+
+  # ─── Íconos y Splash ──────────────────────────────────────────────────────
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.3
+
+flutter:
+  uses-material-design: true
+  generate: true

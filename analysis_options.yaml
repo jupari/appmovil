@@ -1,0 +1,39 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # Tratar warnings importantes como errores
+    missing_required_param: error
+    missing_return: error
+    dead_code: warning
+    unused_import: warning
+    unused_local_variable: warning
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - "**/*.drift.dart"
+
+linter:
+  rules:
+    # ─── Estilo ────────────────────────────────────────────────────────────
+    prefer_const_constructors: true
+    prefer_const_declarations: true
+    prefer_final_fields: true
+    prefer_final_locals: true
+    prefer_single_quotes: true
+    avoid_print: true
+    avoid_unnecessary_containers: true
+    sized_box_for_whitespace: true
+    use_super_parameters: true
+
+    # ─── Async ─────────────────────────────────────────────────────────────
+    unawaited_futures: true
+    avoid_void_async: true
+
+    # ─── Código limpio ─────────────────────────────────────────────────────
+    prefer_relative_imports: false
+    always_use_package_imports: true
+    avoid_dynamic_calls: true
+
+    # ─── Diseño ────────────────────────────────────────────────────────────
+    use_key_in_widget_constructors: true
