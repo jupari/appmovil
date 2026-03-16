@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
@@ -15,7 +16,6 @@ import 'package:sysworks_talleres/features/operation_registration/presentation/b
 class OperationRegistrationBloc
     extends Bloc<OperationRegistrationEvent, OperationRegistrationState> {
   final GetActivitiesUseCase _getActivities;
-  final GetOperatorsUseCase _getOperators;
   final OrdersRepository _ordersRepo;
   final SyncManager _syncManager;
 
@@ -27,7 +27,6 @@ class OperationRegistrationBloc
     required OrdersRepository ordersRepo,
     required SyncManager syncManager,
   })  : _getActivities = getActivities,
-        _getOperators = getOperators,
         _ordersRepo = ordersRepo,
         _syncManager = syncManager,
         super(const OperationRegistrationInitial()) {
@@ -42,7 +41,8 @@ class OperationRegistrationBloc
     emit(const OperationRegistrationLoading());
 
     final activitiesResult = await _getActivities();
-    final operatorsResult = await _getOperators();
+    final operatorsResult =
+        await _ordersRepo.getWorkshopOperators(event.workshopId);
     final ordersResult =
         await _ordersRepo.getOrdersByWorkshop(event.workshopId);
 
@@ -58,8 +58,31 @@ class OperationRegistrationBloc
         activitiesResult.fold((_) => <Activity>[], (a) => a);
     final operators =
         operatorsResult.fold((_) => <WorkshopOperator>[], (o) => o);
-    final orders =
+    final rawOrders =
         ordersResult.fold((_) => <ProductionOrder>[], (o) => o);
+
+    // Enriquecer órdenes con detalle (trae required_activities)
+    final orders = <ProductionOrder>[];
+    for (final order in rawOrders) {
+      if (order.requiredActivities.isEmpty) {
+        final detailResult = await _ordersRepo.getOrderDetail(order.id);
+        detailResult.fold(
+          (_) => orders.add(order),
+          (detailed) => orders.add(detailed),
+        );
+      } else {
+        orders.add(order);
+      }
+    }
+
+    for (final order in orders) {
+      debugPrint('[OpRegBloc] Orden ${order.orderCode} → '
+          '${order.requiredActivities.length} actividades requeridas: '
+          '${order.requiredActivities.map((a) => a.name).join(', ')}');
+    }
+    debugPrint('[OpRegBloc] Catálogo global: ${activities.length} actividades');
+    debugPrint('[OpRegBloc] Operadores del taller ${event.workshopId}: '
+        '${operators.length} → ${operators.map((o) => o.name).join(', ')}');
 
     // Intentar preseleccionar actividad desde el código escaneado
     int? preselectedActivity;
@@ -126,7 +149,9 @@ class OperationRegistrationBloc
 
       // Intentar sincronizar de inmediato (offline-first: puede fallar)
       final result = await _syncManager.processQueue();
-      emit(OperationRegistrationSuccess(wasOffline: result.wasOffline));
+      emit(OperationRegistrationSuccess(
+        wasOffline: result.wasOffline || result.allFailed,
+      ));
     } catch (e) {
       emit(OperationRegistrationError('Error al guardar la operación: $e'));
     }

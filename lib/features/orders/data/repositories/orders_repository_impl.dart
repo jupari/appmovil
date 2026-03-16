@@ -3,6 +3,7 @@ import 'package:dartz/dartz.dart';
 import 'package:sysworks_talleres/core/error/exceptions.dart';
 import 'package:sysworks_talleres/core/error/failures.dart';
 import 'package:sysworks_talleres/core/network/network_info.dart';
+import 'package:sysworks_talleres/features/catalog/domain/entities/workshop_operator.dart';
 import 'package:sysworks_talleres/features/orders/domain/entities/production_order.dart';
 import 'package:sysworks_talleres/features/orders/domain/repositories/orders_repository.dart';
 import 'package:sysworks_talleres/features/orders/data/datasources/orders_local_datasource.dart';
@@ -61,6 +62,43 @@ class OrdersRepositoryImpl implements OrdersRepository {
     try {
       final order = await _remote.getOrderDetail(orderId);
       return Right(order);
+    } on SessionExpiredException {
+      return const Left(SessionExpiredFailure());
+    } on AppException catch (e) {
+      return Left(ServerFailure(e.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, ProductionOrder>> updateOrderStatus(
+    int orderId,
+    String status,
+  ) async {
+    final isConnected = await _networkInfo.isConnected;
+    if (!isConnected) return const Left(NetworkFailure());
+
+    try {
+      final order = await _remote.updateStatus(orderId, status);
+      return Right(order);
+    } on SessionExpiredException {
+      return const Left(SessionExpiredFailure());
+    } on ValidationException catch (e) {
+      return Left(ServerFailure(e.message));
+    } on AppException catch (e) {
+      return Left(ServerFailure(e.message));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<WorkshopOperator>>> getWorkshopOperators(
+    int workshopId,
+  ) async {
+    final isConnected = await _networkInfo.isConnected;
+    if (!isConnected) return const Left(NetworkFailure());
+
+    try {
+      final operators = await _remote.getWorkshopOperators(workshopId);
+      return Right(operators);
     } on SessionExpiredException {
       return const Left(SessionExpiredFailure());
     } on AppException catch (e) {

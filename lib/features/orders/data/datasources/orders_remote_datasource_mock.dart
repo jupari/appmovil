@@ -1,3 +1,4 @@
+import 'package:sysworks_talleres/features/catalog/data/models/workshop_operator_model.dart';
 import 'package:sysworks_talleres/features/orders/data/datasources/orders_remote_datasource.dart';
 import 'package:sysworks_talleres/features/orders/data/models/production_order_model.dart';
 import 'package:sysworks_talleres/features/orders/domain/entities/order_status.dart';
@@ -126,5 +127,32 @@ final class OrdersRemoteDataSourceMock implements OrdersRemoteDataSource {
       }
     }
     throw Exception('Orden $orderId no encontrada');
+  }
+
+  @override
+  Future<ProductionOrderModel> updateStatus(int orderId, String status) async {
+    await Future.delayed(const Duration(milliseconds: 400));
+    // En mock simplemente retornamos el detalle sin cambiar nada
+    return getOrderDetail(orderId);
+  }
+
+  @override
+  Future<List<WorkshopOperatorModel>> getWorkshopOperators(int workshopId) async {
+    await Future.delayed(const Duration(milliseconds: 400));
+    final mockOperators = {
+      1: [
+        const WorkshopOperatorModel(id: 1, name: 'Juan Pérez', code: 'OP-001'),
+        const WorkshopOperatorModel(id: 2, name: 'María García', code: 'OP-002'),
+        const WorkshopOperatorModel(id: 3, name: 'Carlos López', code: 'OP-003'),
+      ],
+      2: [
+        const WorkshopOperatorModel(id: 4, name: 'Ana Rodríguez', code: 'OP-004'),
+        const WorkshopOperatorModel(id: 5, name: 'Pedro Martínez', code: 'OP-005'),
+      ],
+      3: [
+        const WorkshopOperatorModel(id: 6, name: 'Laura Sánchez', code: 'OP-006'),
+      ],
+    };
+    return mockOperators[workshopId] ?? [];
   }
 }

@@ -42,3 +42,21 @@ final class OrdersError extends OrdersState {
   @override
   List<Object?> get props => [message, stale];
 }
+
+/// Mientras se envía el PATCH de cambio de estado.
+final class OrdersUpdatingStatus extends OrdersState {
+  final List<ProductionOrder> current;
+  const OrdersUpdatingStatus(this.current);
+
+  @override
+  List<Object?> get props => [current];
+}
+
+/// Transición de estado falló — estado efímero para mostrar SnackBar.
+final class OrdersStatusUpdateFailed extends OrdersState {
+  final String message;
+  const OrdersStatusUpdateFailed(this.message);
+
+  @override
+  List<Object?> get props => [message];
+}

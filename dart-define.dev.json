@@ -1,7 +1,8 @@
 {
   "APP_ENV": "development",
-  "API_BASE_URL": "http://10.0.2.2:8000/api/v1",
+  "API_BASE_URL": "https://lightyellow-locust-939772.hostingersite.com/api/v1",
   "CONNECT_TIMEOUT_MS": 15000,
   "RECEIVE_TIMEOUT_MS": 30000,
-  "ENABLE_AI_FEATURES": false
+  "ENABLE_AI_FEATURES": false,
+  "ENABLE_MOCK_MODE": false
 }

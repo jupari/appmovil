@@ -14,6 +14,7 @@ import 'package:sysworks_talleres/features/orders/presentation/bloc/orders_bloc.
 import 'package:sysworks_talleres/features/orders/presentation/bloc/orders_event.dart';
 import 'package:sysworks_talleres/features/orders/presentation/bloc/orders_state.dart';
 import 'package:sysworks_talleres/features/orders/domain/entities/production_order.dart';
+import 'package:sysworks_talleres/features/orders/domain/entities/order_status.dart';
 
 /// Detalle de una orden de producción.
 /// Muestra métricas, progreso y acceso rápido a registro de operaciones.
@@ -47,31 +48,18 @@ class _OrderDetailView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Detalle de orden'),
-        actions: [
-          BlocBuilder<OrdersBloc, OrdersState>(
-            builder: (context, state) {
-              final order = _findOrder(state);
-              if (order == null) return const SizedBox.shrink();
-              return PermissionWidget(
-                permission: AppPermissions.operationsCreate,
-                child: IconButton(
-                  icon: const Icon(Icons.report_problem_outlined),
-                  tooltip: 'Reportar daño',
-                  onPressed: () => context.push(
-                    AppRoutes.damageReport,
-                    extra: DamageRegistrationArgs(
-                      workshopId: workshopId,
-                      orderId: orderId,
-                      orderCode: order.orderCode,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
       ),
-      body: BlocBuilder<OrdersBloc, OrdersState>(
+      body: BlocConsumer<OrdersBloc, OrdersState>(
+        listener: (context, state) {
+          if (state is OrdersStatusUpdateFailed) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.error,
+              ),
+            );
+          }
+        },
         builder: (context, state) {
           final order = _findOrder(state);
 
@@ -79,7 +67,7 @@ class _OrderDetailView extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
 
-          return _OrderDetailBody(order: order);
+          return _OrderDetailBody(order: order, workshopId: workshopId);
         },
       ),
       floatingActionButton: PermissionWidget(
@@ -100,27 +88,24 @@ class _OrderDetailView extends StatelessWidget {
   }
 
   ProductionOrder? _findOrder(OrdersState state) {
-    if (state is OrdersLoaded) {
-      try {
-        return state.orders.firstWhere((o) => o.id == orderId);
-      } catch (_) {
-        return null;
-      }
+    final orders = switch (state) {
+      OrdersLoaded(:final orders) => orders,
+      OrdersRefreshing(:final current) => current,
+      OrdersUpdatingStatus(:final current) => current,
+      _ => <ProductionOrder>[],
+    };
+    try {
+      return orders.firstWhere((o) => o.id == orderId);
+    } catch (_) {
+      return null;
     }
-    if (state is OrdersRefreshing) {
-      try {
-        return state.current.firstWhere((o) => o.id == orderId);
-      } catch (_) {
-        return null;
-      }
-    }
-    return null;
   }
 }
 
 class _OrderDetailBody extends StatelessWidget {
   final ProductionOrder order;
-  const _OrderDetailBody({required this.order});
+  final int workshopId;
+  const _OrderDetailBody({required this.order, required this.workshopId});
 
   @override
   Widget build(BuildContext context) {
@@ -182,8 +167,41 @@ class _OrderDetailBody extends StatelessWidget {
           // Fechas
           _DatesSection(order: order, dateFormat: dateFormat),
           const SizedBox(height: 28),
-          // Placeholder para Fase 7
-          _Phase7Placeholder(),
+          // Progreso por actividad
+          if (order.requiredActivities.isNotEmpty) ...[
+            _ActivityProgressSection(order: order),
+            const SizedBox(height: 16),
+          ],
+          // Resumen de costo total
+          _CostSummary(order: order),
+          const SizedBox(height: 16),
+          // Reportar daño
+          PermissionWidget(
+            permission: AppPermissions.operationsCreate,
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => context.push(
+                  AppRoutes.damageReport,
+                  extra: DamageRegistrationArgs(
+                    workshopId: workshopId,
+                    orderId: order.id,
+                    orderCode: order.orderCode,
+                  ),
+                ),
+                icon: const Icon(Icons.report_problem_outlined),
+                label: const Text('Reportar prendas dañadas'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.error,
+                  side: const BorderSide(color: AppColors.error),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Acciones de cambio de estado
+          _StatusActions(order: order, workshopId: workshopId),
         ],
       ),
     );
@@ -227,7 +245,8 @@ class _ProgressSection extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${order.completedUnits} de ${order.totalUnits} unidades completadas',
+              '${order.completedUnits} de ${order.totalUnits} unidades completadas'
+              '${order.damagedUnits > 0 ? ' · ${order.damagedUnits} dañadas' : ''}',
               style: AppTypography.bodySmall.copyWith(
                 color: Theme.of(context)
                     .colorScheme
@@ -251,39 +270,52 @@ class _MetricsGrid extends StatelessWidget {
     final currencyFormat =
         NumberFormat.currency(locale: 'es_CO', symbol: '\$', decimalDigits: 0);
 
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 2.0,
-      children: [
-        _MetricCard(
-          label: 'Costo/unidad',
-          value: currencyFormat.format(order.costPerUnit),
-          icon: Icons.attach_money,
-          color: AppColors.success,
-        ),
-        _MetricCard(
-          label: 'Costo acumulado',
-          value: currencyFormat.format(order.totalCost),
-          icon: Icons.payments_outlined,
-          color: AppColors.primary,
-        ),
-        _MetricCard(
-          label: 'Pendientes',
-          value: '${order.pendingUnits}',
-          icon: Icons.pending_outlined,
-          color: AppColors.warning,
-        ),
-        _MetricCard(
-          label: 'Color · Ref.',
-          value: order.color.isNotEmpty ? order.color : '—',
-          icon: Icons.palette_outlined,
-          color: AppColors.info,
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth = (constraints.maxWidth - 12) / 2;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            SizedBox(
+              width: cardWidth,
+              child: _MetricCard(
+                label: 'Costo/unidad',
+                value: currencyFormat.format(order.costPerUnit),
+                icon: Icons.attach_money,
+                color: AppColors.success,
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: _MetricCard(
+                label: 'Costo acumulado',
+                value: currencyFormat.format(order.totalCost),
+                icon: Icons.payments_outlined,
+                color: AppColors.primary,
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: _MetricCard(
+                label: 'Pendientes',
+                value: '${order.pendingUnits}',
+                icon: Icons.pending_outlined,
+                color: AppColors.warning,
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: _MetricCard(
+                label: 'Dañadas',
+                value: '${order.damagedUnits}',
+                icon: Icons.warning_amber_outlined,
+                color: order.damagedUnits > 0 ? AppColors.error : AppColors.info,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -324,6 +356,8 @@ class _MetricCard extends StatelessWidget {
                     style: AppTypography.bodySmall.copyWith(
                       color: AppColors.neutral500,
                     ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ],
               ),
@@ -411,25 +445,280 @@ class _DateRow extends StatelessWidget {
   }
 }
 
-class _Phase7Placeholder extends StatelessWidget {
+// ─── Activity Progress ───────────────────────────────────────────────────────
+
+class _ActivityProgressSection extends StatelessWidget {
+  final ProductionOrder order;
+  const _ActivityProgressSection({required this.order});
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.infoLight,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.info.withOpacity(0.3)),
+    final activities = order.requiredActivities;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Progreso por actividad', style: AppTypography.titleSmall),
+            const SizedBox(height: 12),
+            ...activities.map((a) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              a.name,
+                              style: AppTypography.bodySmall,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            '${a.completedQty}/${a.totalQty}',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.neutral500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: a.ratio,
+                          minHeight: 8,
+                          backgroundColor: AppColors.neutral300,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            a.ratio >= 1.0 ? AppColors.success : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+        ),
       ),
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline, color: AppColors.info, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'El historial de operaciones y prendas dañadas estará disponible en la Fase 7 (Sync Manager).',
-              style: AppTypography.bodySmall.copyWith(color: AppColors.info),
+    );
+  }
+}
+
+// ─── Cost Summary ────────────────────────────────────────────────────────────
+
+class _CostSummary extends StatelessWidget {
+  final ProductionOrder order;
+  const _CostSummary({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    final currencyFormat =
+        NumberFormat.currency(locale: 'es_CO', symbol: '\$', decimalDigits: 0);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Resumen de costos', style: AppTypography.titleSmall),
+            const SizedBox(height: 12),
+            _CostRow(
+              label: 'Costo por unidad',
+              value: currencyFormat.format(order.costPerUnit),
             ),
+            const Divider(height: 16),
+            _CostRow(
+              label: 'Unidades completadas',
+              value: '${order.completedUnits} de ${order.totalUnits}',
+            ),
+            if (order.damagedUnits > 0) ...[
+              const Divider(height: 16),
+              _CostRow(
+                label: 'Prendas dañadas',
+                value: '${order.damagedUnits}',
+                color: AppColors.error,
+              ),
+            ],
+            const Divider(height: 16),
+            _CostRow(
+              label: 'Costo total acumulado',
+              value: currencyFormat.format(order.totalCost),
+              isBold: true,
+              color: AppColors.success,
+            ),
+            if (order.status == OrderStatus.completed) ...[
+              const Divider(height: 16),
+              _CostRow(
+                label: 'Costo final de la orden',
+                value: currencyFormat.format(order.totalUnits * order.costPerUnit),
+                isBold: true,
+                color: AppColors.primary,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CostRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool isBold;
+  final Color? color;
+
+  const _CostRow({
+    required this.label,
+    required this.value,
+    this.isBold = false,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: AppTypography.bodySmall.copyWith(
+            color: AppColors.neutral600,
+          ),
+        ),
+        Text(
+          value,
+          style: (isBold ? AppTypography.titleSmall : AppTypography.bodyMedium)
+              .copyWith(color: color),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Status Actions ──────────────────────────────────────────────────────────
+
+class _StatusActions extends StatelessWidget {
+  final ProductionOrder order;
+  final int workshopId;
+  const _StatusActions({required this.order, required this.workshopId});
+
+  @override
+  Widget build(BuildContext context) {
+    final transitions = order.status.allowedTransitions;
+    if (transitions.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Acciones', style: AppTypography.titleSmall),
+        const SizedBox(height: 8),
+        ...transitions.map((nextStatus) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: _buildButton(context, nextStatus),
+              ),
+            )),
+      ],
+    );
+  }
+
+  Widget _buildButton(BuildContext context, OrderStatus nextStatus) {
+    final isDestructive = nextStatus == OrderStatus.cancelled;
+    final isComplete = nextStatus == OrderStatus.completed;
+
+    if (isDestructive) {
+      return OutlinedButton.icon(
+        onPressed: () => _confirmTransition(context, nextStatus),
+        icon: const Icon(Icons.cancel_outlined),
+        label: Text(nextStatus.label),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.error,
+          side: const BorderSide(color: AppColors.error),
+        ),
+      );
+    }
+
+    return FilledButton.icon(
+      onPressed: () => _confirmTransition(context, nextStatus),
+      icon: Icon(isComplete ? Icons.check_circle_outline : Icons.play_arrow),
+      label: Text(isComplete
+          ? 'Completar orden'
+          : 'Cambiar a ${nextStatus.label}'),
+      style: isComplete
+          ? FilledButton.styleFrom(backgroundColor: AppColors.success)
+          : null,
+    );
+  }
+
+  void _confirmTransition(BuildContext context, OrderStatus nextStatus) {
+    final currencyFormat =
+        NumberFormat.currency(locale: 'es_CO', symbol: '\$', decimalDigits: 0);
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('¿Cambiar a "${nextStatus.label}"?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Orden: ${order.orderCode}'),
+            const SizedBox(height: 4),
+            Text('Progreso: ${order.completedUnits}/${order.totalUnits} unidades'),
+            const SizedBox(height: 4),
+            Text('Costo acumulado: ${currencyFormat.format(order.totalCost)}'),
+            if (nextStatus == OrderStatus.completed &&
+                order.completedUnits < order.totalUnits) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.warningLight,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber, color: AppColors.warning, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Aún faltan ${order.pendingUnits} unidades por completar.',
+                        style: AppTypography.bodySmall.copyWith(color: AppColors.warning),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              context.read<OrdersBloc>().add(
+                    OrdersUpdateStatusEvent(
+                      orderId: order.id,
+                      newStatus: nextStatus.apiValue,
+                      workshopId: workshopId,
+                    ),
+                  );
+            },
+            style: nextStatus == OrderStatus.cancelled
+                ? FilledButton.styleFrom(backgroundColor: AppColors.error)
+                : null,
+            child: const Text('Confirmar'),
           ),
         ],
       ),

@@ -52,6 +52,7 @@ import 'package:sysworks_talleres/features/catalog/domain/usecases/get_activitie
 import 'package:sysworks_talleres/features/catalog/domain/usecases/get_damage_types_usecase.dart';
 import 'package:sysworks_talleres/features/catalog/domain/usecases/get_operators_usecase.dart';
 import 'package:sysworks_talleres/features/damage_registration/presentation/bloc/damage_registration_bloc.dart';
+import 'package:sysworks_talleres/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:sysworks_talleres/features/operation_registration/presentation/bloc/operation_registration_bloc.dart';
 import 'package:sysworks_talleres/core/services/evidence_service.dart';
 
@@ -74,7 +75,12 @@ Future<void> init() async {
 
   sl.registerLazySingleton<FlutterSecureStorage>(
     () => const FlutterSecureStorage(
-      aOptions: AndroidOptions(encryptedSharedPreferences: true),
+      // encryptedSharedPreferences desactivado temporalmente — en Android 15
+      // (MediaTek) la primera inicialización del Keystore puede colgar.
+      // Sigue siendo seguro: usa el Android Keystore directamente.
+      aOptions: AndroidOptions(
+        encryptedSharedPreferences: false,
+      ),
       iOptions: IOSOptions(
         accessibility: KeychainAccessibility.first_unlock_this_device,
       ),
@@ -217,7 +223,10 @@ void _registerOrdersFeature() {
 
   // Factory: cada WorkshopDetailPage necesita su propio bloc con estado limpio
   sl.registerFactory<OrdersBloc>(
-    () => OrdersBloc(getOrdersByWorkshop: sl<GetOrdersByWorkshopUseCase>()),
+    () => OrdersBloc(
+      getOrdersByWorkshop: sl<GetOrdersByWorkshopUseCase>(),
+      ordersRepo: sl<OrdersRepository>(),
+    ),
   );
 }
 
@@ -274,6 +283,14 @@ void _registerSyncFeature() {
   // SyncBloc: singleton para que el estado persista en toda la app
   sl.registerLazySingleton<SyncBloc>(
     () => SyncBloc(syncManager: sl<SyncManager>()),
+  );
+
+  // DashboardBloc: singleton — estadísticas del dashboard
+  sl.registerLazySingleton<DashboardBloc>(
+    () => DashboardBloc(
+      ordersRepo: sl<OrdersRepository>(),
+      syncQueueRepo: sl<SyncQueueRepository>(),
+    ),
   );
 }
 

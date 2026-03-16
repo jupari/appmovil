@@ -12,14 +12,18 @@ class ProductionOrderModel extends ProductionOrder {
     super.color,
     required super.totalUnits,
     super.completedUnits,
+    super.damagedUnits,
     required super.status,
     required super.costPerUnit,
     required super.startDate,
     super.deadline,
     super.completedAt,
+    super.requiredActivities,
   });
 
   factory ProductionOrderModel.fromJson(Map<String, dynamic> json) {
+    final activitiesJson = json['required_activities'] as List<dynamic>? ?? [];
+
     return ProductionOrderModel(
       id: json['id'] as int,
       workshopId: json['workshop_id'] as int,
@@ -29,6 +33,7 @@ class ProductionOrderModel extends ProductionOrder {
       color: json['color'] as String? ?? '',
       totalUnits: json['total_units'] as int,
       completedUnits: json['completed_units'] as int? ?? 0,
+      damagedUnits: json['damaged_units'] as int? ?? 0,
       status: OrderStatus.fromString(json['status'] as String? ?? 'pending'),
       costPerUnit: (json['cost_per_unit'] as num).toDouble(),
       startDate: DateTime.parse(json['start_date'] as String),
@@ -38,6 +43,16 @@ class ProductionOrderModel extends ProductionOrder {
       completedAt: json['completed_at'] != null
           ? DateTime.tryParse(json['completed_at'] as String)
           : null,
+      requiredActivities: activitiesJson
+          .map((a) => ActivityProgress(
+                activityId: a['activity_id'] as int,
+                code: a['code'] as String? ?? '',
+                name: a['name'] as String? ?? '',
+                position: a['position'] as int? ?? 0,
+                completedQty: a['completed_qty'] as int? ?? 0,
+                totalQty: a['total_qty'] as int? ?? 0,
+              ))
+          .toList(),
     );
   }
 
@@ -50,6 +65,7 @@ class ProductionOrderModel extends ProductionOrder {
         'color': color,
         'total_units': totalUnits,
         'completed_units': completedUnits,
+        'damaged_units': damagedUnits,
         'status': status.name,
         'cost_per_unit': costPerUnit,
         'start_date': startDate.toIso8601String(),

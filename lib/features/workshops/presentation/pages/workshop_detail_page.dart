@@ -331,6 +331,13 @@ class _OrdersSection extends StatelessWidget {
               workshopId: workshopId,
               isRefreshing: true,
             ),
+          OrdersUpdatingStatus(:final current) => _OrdersList(
+              orders: current,
+              workshopId: workshopId,
+            ),
+          OrdersStatusUpdateFailed() => const Center(
+              child: CircularProgressIndicator(),
+            ),
           OrdersLoaded(:final orders) => _OrdersList(
               orders: orders,
               workshopId: workshopId,

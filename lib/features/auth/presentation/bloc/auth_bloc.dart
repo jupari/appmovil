@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:sysworks_talleres/core/auth/biometric_service.dart';
@@ -43,19 +44,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthCheckSessionEvent event,
     Emitter<AuthState> emit,
   ) async {
-    emit(const AuthCheckingSession());
-
-    final hasSession = await _authRepository.hasActiveSession();
-    if (!hasSession) {
-      emit(const AuthUnauthenticated());
-      return;
-    }
-
-    final result = await _getCurrentUserUseCase();
-    result.fold(
-      (failure) => emit(const AuthUnauthenticated()),
-      (user) => emit(AuthAuthenticated(user)),
-    );
+    // TODO: restaurar check de sesión cuando se resuelva el hang de SecureStorage
+    // Por ahora ir directo al login para desbloquear la app.
+    debugPrint('[AuthBloc] skip session check → login');
+    emit(const AuthUnauthenticated());
   }
 
   // ─── Login con credenciales ───────────────────────────────────────────

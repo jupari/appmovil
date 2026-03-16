@@ -40,4 +40,22 @@ enum OrderStatus {
 
   bool get isTerminal =>
       this == OrderStatus.completed || this == OrderStatus.cancelled;
+
+  /// Valor que se envía al API (snake_case).
+  String get apiValue => switch (this) {
+        OrderStatus.pending => 'pending',
+        OrderStatus.inProgress => 'in_progress',
+        OrderStatus.paused => 'paused',
+        OrderStatus.completed => 'completed',
+        OrderStatus.cancelled => 'cancelled',
+      };
+
+  /// Transiciones de estado permitidas desde este estado.
+  List<OrderStatus> get allowedTransitions => switch (this) {
+        OrderStatus.pending => [OrderStatus.inProgress, OrderStatus.cancelled],
+        OrderStatus.inProgress => [OrderStatus.completed, OrderStatus.cancelled],
+        OrderStatus.paused => [OrderStatus.inProgress, OrderStatus.cancelled],
+        OrderStatus.completed => [],
+        OrderStatus.cancelled => [],
+      };
 }

@@ -74,6 +74,26 @@ class _RegisterOperationViewState extends State<_RegisterOperationView> {
       _operatorId != null &&
       _quantity > 0;
 
+  /// Filtra actividades según la orden seleccionada.
+  /// Si la orden tiene actividades requeridas, muestra solo esas.
+  /// Si no, muestra todo el catálogo.
+  List<Activity> _filteredActivities(OperationRegistrationReady state) {
+    if (_orderId == null) return state.activities;
+
+    final selectedOrder = state.orders.cast<ProductionOrder?>().firstWhere(
+          (o) => o!.id == _orderId,
+          orElse: () => null,
+        );
+
+    if (selectedOrder == null || selectedOrder.requiredActivities.isEmpty) {
+      return state.activities;
+    }
+
+    final requiredIds =
+        selectedOrder.requiredActivities.map((a) => a.activityId).toSet();
+    return state.activities.where((a) => requiredIds.contains(a.id)).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -141,7 +161,11 @@ class _RegisterOperationViewState extends State<_RegisterOperationView> {
           _OrderDropdown(
             orders: state.orders,
             value: _orderId,
-            onChanged: (id) => setState(() => _orderId = id),
+            onChanged: (id) => setState(() {
+              _orderId = id;
+              // Resetear actividad al cambiar de orden
+              _activityId = null;
+            }),
           ),
           const SizedBox(height: 20),
 
@@ -159,7 +183,8 @@ class _RegisterOperationViewState extends State<_RegisterOperationView> {
           const _SectionLabel(label: 'Actividad', icon: Icons.work_outline),
           const SizedBox(height: 8),
           _ActivityDropdown(
-            activities: state.activities,
+            key: ValueKey('activity_order_$_orderId'),
+            activities: _filteredActivities(state),
             value: _activityId,
             onChanged: (id) => setState(() => _activityId = id),
           ),
@@ -344,6 +369,7 @@ class _ActivityDropdown extends StatelessWidget {
   final ValueChanged<int?> onChanged;
 
   const _ActivityDropdown({
+    super.key,
     required this.activities,
     required this.value,
     required this.onChanged,

@@ -116,7 +116,9 @@ class DamageRegistrationBloc
       );
 
       final result = await _syncManager.processQueue();
-      emit(DamageRegistrationSuccess(wasOffline: result.wasOffline));
+      emit(DamageRegistrationSuccess(
+        wasOffline: result.wasOffline || result.allFailed,
+      ));
     } catch (e) {
       emit(DamageRegistrationError('Error al guardar el reporte: $e'));
     }

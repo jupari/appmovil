@@ -25,3 +25,18 @@ class OrdersRefreshEvent extends OrdersEvent {
   @override
   List<Object?> get props => [workshopId];
 }
+
+/// Cambia el estado de una orden (pending → in_progress → completed).
+class OrdersUpdateStatusEvent extends OrdersEvent {
+  final int orderId;
+  final String newStatus;
+  final int workshopId;
+  const OrdersUpdateStatusEvent({
+    required this.orderId,
+    required this.newStatus,
+    required this.workshopId,
+  });
+
+  @override
+  List<Object?> get props => [orderId, newStatus, workshopId];
+}

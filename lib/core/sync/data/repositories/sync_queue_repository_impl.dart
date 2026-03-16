@@ -181,6 +181,19 @@ class SyncQueueRepositoryImpl implements SyncQueueRepository {
     return (result.first['cnt'] as int? ?? 0);
   }
 
+  @override
+  Future<int> countTodayByType(String entityType) async {
+    final db = await _db.database;
+    final todayStart = DateTime.now().copyWith(
+      hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0,
+    ).toIso8601String();
+    final result = await db.rawQuery(
+      "SELECT COUNT(*) as cnt FROM $_table WHERE entity_type = ? AND created_at >= ?",
+      [entityType, todayStart],
+    );
+    return (result.first['cnt'] as int? ?? 0);
+  }
+
   // ─── Serialization ──────────────────────────────────────────────────────────
 
   Map<String, dynamic> _toRow(SyncItem item) => {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 import 'package:uuid/uuid.dart';
 
@@ -102,11 +103,12 @@ class SyncManager {
 
     final pending = await _repo.getPending();
     if (pending.isEmpty) {
+      debugPrint('[SyncManager] Nothing to sync');
       _logger.d('[SyncManager] Nothing to sync');
       return SyncResult.empty();
     }
 
-    _logger.i('[SyncManager] Processing ${pending.length} items');
+    debugPrint('[SyncManager] Processing ${pending.length} items (online=$isOnline)');
 
     int synced = 0;
     int failed = 0;
@@ -160,15 +162,20 @@ class SyncManager {
           .map((i) => jsonDecode(i.payload) as Map<String, dynamic>)
           .toList();
 
-      await _apiClient.post(endpoint, data: {payloadKey: payloads});
+      debugPrint('[SyncManager] POST $endpoint → ${payloads.length} items');
+      debugPrint('[SyncManager] payload: ${jsonEncode({payloadKey: payloads})}');
+
+      final response = await _apiClient.post(endpoint, data: {payloadKey: payloads});
+      debugPrint('[SyncManager] Response: ${response.data}');
 
       // Éxito — marcar todos completados
       for (final item in items) {
         await _repo.markCompleted(item.id);
       }
       return (synced: items.length, failed: 0);
-    } catch (e) {
-      _logger.w('[SyncManager] Batch $endpoint failed: $e');
+    } catch (e, stack) {
+      debugPrint('[SyncManager] ERROR $endpoint: $e');
+      _logger.e('[SyncManager] Batch $endpoint failed: $e\n$stack');
       for (final item in items) {
         await _repo.markFailed(item.id, e.toString());
       }

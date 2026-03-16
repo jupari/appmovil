@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 
 import 'package:sysworks_talleres/app/theme/app_colors.dart';
 import 'package:sysworks_talleres/app/theme/app_typography.dart';
+import 'package:sysworks_talleres/core/di/injection_container.dart';
 import 'package:sysworks_talleres/core/permissions/app_permissions.dart';
 import 'package:sysworks_talleres/core/sync/presentation/bloc/sync_bloc.dart';
 import 'package:sysworks_talleres/core/sync/presentation/bloc/sync_event.dart';
@@ -11,47 +13,52 @@ import 'package:sysworks_talleres/shared/widgets/permission_widget.dart';
 import 'package:sysworks_talleres/shared/widgets/sync_status_indicator.dart';
 import 'package:sysworks_talleres/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:sysworks_talleres/features/auth/presentation/bloc/auth_state.dart';
+import 'package:sysworks_talleres/features/dashboard/presentation/bloc/dashboard_bloc.dart';
+import 'package:sysworks_talleres/features/dashboard/presentation/bloc/dashboard_event.dart';
+import 'package:sysworks_talleres/features/dashboard/presentation/bloc/dashboard_state.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inicio'),
-        actions: [
-          // Indicador de sync reactivo al SyncBloc
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: BlocBuilder<SyncBloc, SyncState>(
-              builder: (context, syncState) {
-                final status = switch (syncState) {
-                  SyncLoaded(isSyncing: true) =>
-                    SyncStatusType.syncing,
-                  SyncLoaded(:final stats) when stats.hasFailed =>
-                    SyncStatusType.failed,
-                  SyncLoaded(:final stats) when stats.hasPending =>
-                    SyncStatusType.pending,
-                  _ => SyncStatusType.synced,
-                };
-                final pending = syncState is SyncLoaded
-                    ? syncState.stats.pendingCount
-                    : null;
-                return GestureDetector(
-                  onTap: () =>
-                      context.read<SyncBloc>().add(const SyncTriggerEvent()),
-                  child: SyncStatusIndicator(
-                    status: status,
-                    pendingCount: pending,
-                  ),
-                );
-              },
+    return BlocProvider.value(
+      value: sl<DashboardBloc>(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Inicio'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: BlocBuilder<SyncBloc, SyncState>(
+                builder: (context, syncState) {
+                  final status = switch (syncState) {
+                    SyncLoaded(isSyncing: true) =>
+                      SyncStatusType.syncing,
+                    SyncLoaded(:final stats) when stats.hasFailed =>
+                      SyncStatusType.failed,
+                    SyncLoaded(:final stats) when stats.hasPending =>
+                      SyncStatusType.pending,
+                    _ => SyncStatusType.synced,
+                  };
+                  final pending = syncState is SyncLoaded
+                      ? syncState.stats.pendingCount
+                      : null;
+                  return GestureDetector(
+                    onTap: () =>
+                        context.read<SyncBloc>().add(const SyncTriggerEvent()),
+                    child: SyncStatusIndicator(
+                      status: status,
+                      pendingCount: pending,
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+        body: _DashboardContent(),
       ),
-      body: _DashboardContent(),
     );
   }
 }
@@ -65,105 +72,136 @@ class _DashboardContent extends StatelessWidget {
     final userName = user?.name ?? 'Coordinador';
     final userRole = user?.role ?? '';
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Saludo y rol
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Hola, $userName', style: AppTypography.headlineSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Resumen del día',
-                      style: AppTypography.bodyMedium.copyWith(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withOpacity(0.6),
+    // Cargar stats del dashboard cuando el usuario está autenticado
+    if (user != null) {
+      final dashBloc = context.read<DashboardBloc>();
+      if (dashBloc.state is DashboardInitial) {
+        dashBloc.add(DashboardLoadEvent(workshopIds: user.workshopIds));
+      }
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        context.read<DashboardBloc>().add(const DashboardRefreshEvent());
+        context.read<SyncBloc>().add(const SyncRefreshStatsEvent());
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Saludo y rol
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Hola, $userName', style: AppTypography.headlineSmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Resumen del día',
+                        style: AppTypography.bodyMedium.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.6),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                if (userRole.isNotEmpty)
+                  _RoleBadge(role: userRole),
+              ],
+            ),
+            const SizedBox(height: 24),
+            // Tarjetas de resumen con datos reales
+            _buildSummaryGrid(context),
+            const SizedBox(height: 28),
+            // Acceso rápido a operaciones — solo si tiene permiso
+            PermissionWidget(
+              permission: AppPermissions.operationsCreate,
+              child: _QuickActionCard(
+                label: 'Registrar operación',
+                subtitle: 'Escanea QR y registra unidades',
+                icon: Icons.add_task,
+                color: AppColors.primary,
+                onTap: () {},
               ),
-              if (userRole.isNotEmpty)
-                _RoleBadge(role: userRole),
-            ],
-          ),
-          const SizedBox(height: 24),
-          // Tarjetas de resumen — datos reales llegan en Fase 7
-          _buildSummaryGrid(context),
-          const SizedBox(height: 28),
-          // Acceso rápido a operaciones — solo si tiene permiso
-          PermissionWidget(
-            permission: AppPermissions.operationsCreate,
-            child: _QuickActionCard(
-              label: 'Registrar operación',
-              subtitle: 'Escanea QR y registra unidades',
-              icon: Icons.add_task,
-              color: AppColors.primary,
-              onTap: () {}, // Se conecta en Fase 8 (scanner)
             ),
-          ),
-          const SizedBox(height: 12),
-          PermissionWidget(
-            permission: AppPermissions.damagedCreate,
-            child: _QuickActionCard(
-              label: 'Registrar deterioro',
-              subtitle: 'Documenta prendas dañadas con foto',
-              icon: Icons.report_problem_outlined,
-              color: AppColors.warning,
-              onTap: () {}, // Se conecta en Fase 9 (evidencias)
+            const SizedBox(height: 12),
+            PermissionWidget(
+              permission: AppPermissions.damagedCreate,
+              child: _QuickActionCard(
+                label: 'Registrar deterioro',
+                subtitle: 'Documenta prendas dañadas con foto',
+                icon: Icons.report_problem_outlined,
+                color: AppColors.warning,
+                onTap: () {},
+              ),
             ),
-          ),
-          const SizedBox(height: 28),
-          // Panel de sincronización
-          _SyncPanel(),
-        ],
+            const SizedBox(height: 28),
+            // Panel de sincronización
+            _SyncPanel(),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildSummaryGrid(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.5,
-      children: const [
-        _SummaryCard(
-          label: 'Operaciones hoy',
-          value: '—',
-          icon: Icons.assignment_turned_in_outlined,
-          color: AppColors.primary,
-        ),
-        _SummaryCard(
-          label: 'Costo acumulado',
-          value: '—',
-          icon: Icons.attach_money,
-          color: AppColors.success,
-        ),
-        _SummaryCard(
-          label: 'Prendas dañadas',
-          value: '—',
-          icon: Icons.report_problem_outlined,
-          color: AppColors.warning,
-        ),
-        _SummaryCard(
-          label: 'Órdenes activas',
-          value: '—',
-          icon: Icons.inventory_2_outlined,
-          color: AppColors.info,
-        ),
-      ],
+    return BlocBuilder<DashboardBloc, DashboardState>(
+      builder: (context, state) {
+        final isLoading = state is DashboardLoading;
+        final data = state is DashboardLoaded ? state : null;
+
+        final costFormatted = data != null
+            ? NumberFormat.compactCurrency(locale: 'es_CO', symbol: '\$')
+                .format(data.accumulatedCost)
+            : '—';
+
+        return GridView.count(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: 1.5,
+          children: [
+            _SummaryCard(
+              label: 'Operaciones hoy',
+              value: data != null ? '${data.operationsToday}' : '—',
+              icon: Icons.assignment_turned_in_outlined,
+              color: AppColors.primary,
+              isLoading: isLoading,
+            ),
+            _SummaryCard(
+              label: 'Costo acumulado',
+              value: costFormatted,
+              icon: Icons.attach_money,
+              color: AppColors.success,
+              isLoading: isLoading,
+            ),
+            _SummaryCard(
+              label: 'Prendas dañadas',
+              value: data != null ? '${data.damagedGarments}' : '—',
+              icon: Icons.report_problem_outlined,
+              color: AppColors.warning,
+              isLoading: isLoading,
+            ),
+            _SummaryCard(
+              label: 'Órdenes activas',
+              value: data != null ? '${data.activeOrders}' : '—',
+              icon: Icons.inventory_2_outlined,
+              color: AppColors.info,
+              isLoading: isLoading,
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -180,10 +218,10 @@ class _RoleBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.primaryLight.withOpacity(0.15),
+        color: AppColors.primaryLight.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: AppColors.primaryLight.withOpacity(0.4),
+          color: AppColors.primaryLight.withValues(alpha: 0.4),
         ),
       ),
       child: Text(
@@ -204,12 +242,14 @@ class _SummaryCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color color;
+  final bool isLoading;
 
   const _SummaryCard({
     required this.label,
     required this.value,
     required this.icon,
     required this.color,
+    this.isLoading = false,
   });
 
   @override
@@ -225,14 +265,21 @@ class _SummaryCard extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: AppTypography.headlineMedium),
+                if (isLoading)
+                  const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Text(value, style: AppTypography.headlineMedium),
                 Text(
                   label,
                   style: AppTypography.bodySmall.copyWith(
                     color: Theme.of(context)
                         .colorScheme
                         .onSurface
-                        .withOpacity(0.6),
+                        .withValues(alpha: 0.6),
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -277,7 +324,7 @@ class _QuickActionCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: color, size: 22),
@@ -295,7 +342,7 @@ class _QuickActionCard extends StatelessWidget {
                         color: Theme.of(context)
                             .colorScheme
                             .onSurface
-                            .withOpacity(0.55),
+                            .withValues(alpha: 0.55),
                       ),
                     ),
                   ],
@@ -404,7 +451,7 @@ class _SyncCleanBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.successLight,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.success.withOpacity(0.3)),
+        border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [

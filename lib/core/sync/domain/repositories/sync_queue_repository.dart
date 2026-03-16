@@ -33,4 +33,7 @@ abstract interface class SyncQueueRepository {
 
   /// Cuenta items con status='failed' + 'pending' para badges en la UI.
   Future<int> countOutstanding();
+
+  /// Cuenta items creados hoy por tipo de entidad (todos los status).
+  Future<int> countTodayByType(String entityType);
 }
