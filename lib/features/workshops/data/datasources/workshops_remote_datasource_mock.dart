@@ -1,12 +1,13 @@
 import 'package:sysworks_talleres/features/workshops/data/datasources/workshops_remote_datasource.dart';
 import 'package:sysworks_talleres/features/workshops/data/models/workshop_model.dart';
 import 'package:sysworks_talleres/features/workshops/domain/entities/workshop_status.dart';
+import 'package:sysworks_talleres/features/workshops/domain/entities/device_status.dart';
 
 /// Mock de WorkshopsRemoteDataSource para desarrollo sin backend.
 final class WorkshopsRemoteDataSourceMock
     implements WorkshopsRemoteDataSource {
   static final _workshops = [
-    WorkshopModel(
+    const WorkshopModel(
       id: 1,
       name: 'Taller Confecciones Norte',
       code: 'TCN-001',
@@ -16,10 +17,10 @@ final class WorkshopsRemoteDataSourceMock
       status: WorkshopStatus.active,
       activeOrdersCount: 12,
       totalOperatorsCount: 25,
-      operatorIds: const [1, 2, 3, 4, 5],
+      operatorIds: [1, 2, 3, 4, 5],
       lastSyncAt: null,
     ),
-    WorkshopModel(
+    const WorkshopModel(
       id: 2,
       name: 'Taller Textil Sur',
       code: 'TTS-002',
@@ -29,10 +30,10 @@ final class WorkshopsRemoteDataSourceMock
       status: WorkshopStatus.active,
       activeOrdersCount: 8,
       totalOperatorsCount: 18,
-      operatorIds: const [6, 7, 8],
+      operatorIds: [6, 7, 8],
       lastSyncAt: null,
     ),
-    WorkshopModel(
+    const WorkshopModel(
       id: 3,
       name: 'Taller Acabados Premium',
       code: 'TAP-003',
@@ -42,7 +43,7 @@ final class WorkshopsRemoteDataSourceMock
       status: WorkshopStatus.active,
       activeOrdersCount: 15,
       totalOperatorsCount: 30,
-      operatorIds: const [1, 2, 3, 4, 5, 6, 7, 8],
+      operatorIds: [1, 2, 3, 4, 5, 6, 7, 8],
       lastSyncAt: null,
     ),
   ];
@@ -61,5 +62,26 @@ final class WorkshopsRemoteDataSourceMock
     } catch (_) {
       throw Exception('Taller con ID $workshopId no encontrado');
     }
+  }
+
+  @override
+  Future<void> pairDevice({
+    required String pairingToken,
+    required String deviceUuid,
+    String? deviceName,
+    required String platform,
+    String? appVersion,
+    String? osVersion,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    if (pairingToken.trim().isEmpty) {
+      throw Exception('Token inválido');
+    }
+  }
+
+  @override
+  Future<DeviceStatus> checkDeviceStatus() async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    return const DeviceStatus(enrolled: true, active: true, status: 'active');
   }
 }

@@ -183,6 +183,7 @@ void _registerWorkshopsFeature() {
       remote: sl<WorkshopsRemoteDataSource>(),
       local: sl<WorkshopsLocalDataSource>(),
       networkInfo: sl<NetworkInfo>(),
+      secureStorage: sl<SecureStorageService>(),
     ),
   );
 

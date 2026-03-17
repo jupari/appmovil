@@ -60,6 +60,16 @@ final class WorkshopNotAuthorizedFailure extends Failure {
       : super('Este taller no está autorizado en el sistema principal.');
 }
 
+final class DeviceNotEnrolledFailure extends Failure {
+  const DeviceNotEnrolledFailure()
+      : super('Este dispositivo no está enrolado. Vincúlalo por QR para continuar.');
+}
+
+final class DeviceRevokedFailure extends Failure {
+  const DeviceRevokedFailure()
+      : super('Dispositivo revocado o inactivo. Contacta a tu administrador para reactivar el acceso.');
+}
+
 final class OrderClosedFailure extends Failure {
   const OrderClosedFailure()
       : super('Esta orden de producción ya fue cerrada.');

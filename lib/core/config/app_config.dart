@@ -70,6 +70,13 @@ abstract final class AppConfig {
     defaultValue: false,
   );
 
+  /// Habilita vinculación de dispositivo por QR de taller.
+  /// OFF por defecto para no romper flujos existentes.
+  static const bool enableWorkshopPairing = bool.fromEnvironment(
+    'ENABLE_WORKSHOP_PAIRING',
+    defaultValue: false,
+  );
+
   // ─── Nombre visible del ambiente ──────────────────────────────────────────
   static String get displayName => switch (environment) {
         AppEnvironment.development => 'DEV',

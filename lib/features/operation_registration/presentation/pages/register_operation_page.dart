@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:sysworks_talleres/app/router/route_args.dart';
+import 'package:sysworks_talleres/app/router/route_guards.dart';
 import 'package:sysworks_talleres/app/theme/app_colors.dart';
 import 'package:sysworks_talleres/app/theme/app_typography.dart';
 import 'package:sysworks_talleres/core/di/injection_container.dart';
@@ -124,6 +125,27 @@ class _RegisterOperationViewState extends State<_RegisterOperationView> {
               ),
             );
           }
+          if (state is OperationRegistrationDeviceRevoked) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.error,
+              ),
+            );
+          }
+          if (state is OperationRegistrationEnrollmentRequired) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.warning,
+              ),
+            );
+
+            context.push(
+              AppRoutes.scanner,
+              extra: ScannerContext(workshopId: state.workshopId),
+            );
+          }
         },
         builder: (context, state) {
           if (state is OperationRegistrationReady) {
@@ -134,6 +156,18 @@ class _RegisterOperationViewState extends State<_RegisterOperationView> {
             OperationRegistrationInitial() ||
             OperationRegistrationLoading() =>
               const Center(child: CircularProgressIndicator()),
+            OperationRegistrationDeviceRevoked(:final message) =>
+              _buildEnrollmentRequired(
+                icon: Icons.lock_outline,
+                title: 'Dispositivo revocado',
+                message: message,
+              ),
+            OperationRegistrationEnrollmentRequired(:final message) =>
+              _buildEnrollmentRequired(
+                icon: Icons.qr_code_2,
+                title: 'Dispositivo no enrolado',
+                message: message,
+              ),
             OperationRegistrationReady() =>
               _buildForm(context, state),
             OperationRegistrationError(:final message) =>
@@ -259,6 +293,34 @@ class _RegisterOperationViewState extends State<_RegisterOperationView> {
             OutlinedButton(
               onPressed: () => context.pop(),
               child: const Text('Volver'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEnrollmentRequired({
+    required IconData icon,
+    required String title,
+    required String message,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 64, color: AppColors.warning),
+            const SizedBox(height: 16),
+            Text(title, style: AppTypography.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyMedium.copyWith(
+                color: AppColors.neutral600,
+              ),
             ),
           ],
         ),

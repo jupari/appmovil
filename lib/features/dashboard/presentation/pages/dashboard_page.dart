@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 
+import 'package:sysworks_talleres/app/router/route_guards.dart';
 import 'package:sysworks_talleres/app/theme/app_colors.dart';
 import 'package:sysworks_talleres/app/theme/app_typography.dart';
+import 'package:sysworks_talleres/core/config/app_config.dart';
 import 'package:sysworks_talleres/core/di/injection_container.dart';
+import 'package:sysworks_talleres/core/storage/secure_storage.dart';
 import 'package:sysworks_talleres/core/permissions/app_permissions.dart';
 import 'package:sysworks_talleres/core/sync/presentation/bloc/sync_bloc.dart';
 import 'package:sysworks_talleres/core/sync/presentation/bloc/sync_event.dart';
@@ -16,6 +20,7 @@ import 'package:sysworks_talleres/features/auth/presentation/bloc/auth_state.dar
 import 'package:sysworks_talleres/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:sysworks_talleres/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:sysworks_talleres/features/dashboard/presentation/bloc/dashboard_state.dart';
+import 'package:sysworks_talleres/features/workshops/domain/repositories/workshops_repository.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -117,6 +122,10 @@ class _DashboardContent extends StatelessWidget {
                   _RoleBadge(role: userRole),
               ],
             ),
+              if (AppConfig.enableWorkshopPairing) ...[
+                const SizedBox(height: 12),
+                const _EnrollmentNotice(),
+              ],
             const SizedBox(height: 24),
             // Tarjetas de resumen con datos reales
             _buildSummaryGrid(context),
@@ -200,6 +209,120 @@ class _DashboardContent extends StatelessWidget {
               isLoading: isLoading,
             ),
           ],
+        );
+      },
+    );
+  }
+}
+
+class _EnrollmentNotice extends StatefulWidget {
+  const _EnrollmentNotice();
+
+  @override
+  State<_EnrollmentNotice> createState() => _EnrollmentNoticeState();
+}
+
+class _EnrollmentNoticeState extends State<_EnrollmentNotice>
+    with WidgetsBindingObserver {
+  late Future<String?> _deviceUuidFuture;
+  late WorkshopsRepository _workshopsRepo;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _workshopsRepo = sl<WorkshopsRepository>();
+    _deviceUuidFuture = sl<SecureStorageService>().getDeviceUuid();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Llamado cuando la app vuelve a foreground (usuario retorna de otra app o scanner)
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _checkDeviceStatusAndRefresh();
+    }
+  }
+
+  /// Consulta el servidor para verificar si el dispositivo fue revocado
+  Future<void> _checkDeviceStatusAndRefresh() async {
+    try {
+      final result = await _workshopsRepo.checkDeviceStatus();
+      result.fold(
+        (failure) {
+          // Error de red u otro — no hacer nada, ya mostrará la UI existente
+        },
+        (status) {
+          if (!status.active && status.enrolled) {
+            // Dispositivo revocado o bloqueado — mostrar banner
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'Tu dispositivo ha sido revocado. Contacta a tu administrador.',
+                  ),
+                  backgroundColor: AppColors.error,
+                  duration: const Duration(seconds: 5),
+                ),
+              );
+            }
+          }
+        },
+      );
+    } catch (_) {
+      // Ignorar errores silenciosamente
+    }
+  }
+
+  Future<void> _openScannerAndRefresh() async {
+    await context.push(AppRoutes.scanner);
+    if (!mounted) return;
+
+    setState(() {
+      _deviceUuidFuture = sl<SecureStorageService>().getDeviceUuid();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String?>(
+      future: _deviceUuidFuture,
+      builder: (context, snapshot) {
+        final uuid = (snapshot.data ?? '').trim();
+        final needsEnrollment = uuid.isEmpty;
+
+        if (!needsEnrollment) {
+          return const SizedBox.shrink();
+        }
+
+        return Card(
+          color: AppColors.warningLight,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded,
+                    color: AppColors.warning),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Falta enrolarse. Escanea el QR de vinculación para poder ver órdenes y registrar operaciones.',
+                    style: AppTypography.bodySmall,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: _openScannerAndRefresh,
+                  child: const Text('Enrolar'),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );

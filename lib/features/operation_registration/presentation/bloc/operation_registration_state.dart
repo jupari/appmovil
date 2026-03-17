@@ -85,3 +85,33 @@ final class OperationRegistrationError extends OperationRegistrationState {
   @override
   List<Object?> get props => [message];
 }
+
+final class OperationRegistrationEnrollmentRequired
+    extends OperationRegistrationState {
+  final int workshopId;
+  final String message;
+
+  const OperationRegistrationEnrollmentRequired({
+    required this.workshopId,
+    this.message =
+        'Este dispositivo no está enrolado. Escanea el QR de vinculación para continuar.',
+  });
+
+  @override
+  List<Object?> get props => [workshopId, message];
+}
+
+final class OperationRegistrationDeviceRevoked
+    extends OperationRegistrationState {
+  final int workshopId;
+  final String message;
+
+  const OperationRegistrationDeviceRevoked({
+    required this.workshopId,
+    this.message =
+        'Dispositivo revocado o inactivo. Contacta a tu administrador para reactivar el acceso.',
+  });
+
+  @override
+  List<Object?> get props => [workshopId, message];
+}

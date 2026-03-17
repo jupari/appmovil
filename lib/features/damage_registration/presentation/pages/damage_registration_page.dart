@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:sysworks_talleres/app/router/route_args.dart';
+import 'package:sysworks_talleres/app/router/route_guards.dart';
 import 'package:sysworks_talleres/app/theme/app_colors.dart';
 import 'package:sysworks_talleres/app/theme/app_typography.dart';
 import 'package:sysworks_talleres/core/di/injection_container.dart';
@@ -91,6 +92,27 @@ class _DamageRegistrationViewState extends State<_DamageRegistrationView> {
               ),
             );
           }
+          if (state is DamageRegistrationDeviceRevoked) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.error,
+              ),
+            );
+          }
+          if (state is DamageRegistrationEnrollmentRequired) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.warning,
+              ),
+            );
+
+            context.push(
+              AppRoutes.scanner,
+              extra: ScannerContext(workshopId: state.workshopId),
+            );
+          }
         },
         builder: (context, state) => switch (state) {
           DamageRegistrationInitial() ||
@@ -100,6 +122,11 @@ class _DamageRegistrationViewState extends State<_DamageRegistrationView> {
             _buildForm(context, state),
           DamageRegistrationError(:final message) =>
             _buildError(context, message),
+          DamageRegistrationDeviceRevoked(:final workshopId, :final message) =>
+            _buildEnrollmentRequired(context, workshopId, message,
+                isRevoked: true),
+          DamageRegistrationEnrollmentRequired(:final workshopId, :final message) =>
+            _buildEnrollmentRequired(context, workshopId, message),
           DamageRegistrationSuccess() =>
             const Center(child: CircularProgressIndicator()),
         },
@@ -213,6 +240,47 @@ class _DamageRegistrationViewState extends State<_DamageRegistrationView> {
               onPressed: () => context.pop(),
               child: const Text('Volver'),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEnrollmentRequired(
+    BuildContext context,
+    int workshopId,
+    String message, {
+    bool isRevoked = false,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isRevoked ? Icons.lock_outline : Icons.qr_code_2,
+              size: 56,
+              color: AppColors.neutral400,
+            ),
+            const SizedBox(height: 16),
+            Text(message,
+                style: AppTypography.bodyMedium, textAlign: TextAlign.center),
+            const SizedBox(height: 20),
+            if (isRevoked)
+              OutlinedButton(
+                onPressed: () => context.pop(),
+                child: const Text('Volver'),
+              )
+            else
+              FilledButton.icon(
+                onPressed: () => context.push(
+                  AppRoutes.scanner,
+                  extra: ScannerContext(workshopId: workshopId),
+                ),
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Vincular dispositivo'),
+              ),
           ],
         ),
       ),

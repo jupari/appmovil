@@ -36,7 +36,24 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
     );
 
     result.fold(
-      (failure) => emit(OrdersError(_mapFailure(failure))),
+      (failure) {
+        if (failure is DeviceRevokedFailure) {
+          emit(OrdersDeviceRevoked(
+            workshopId: event.workshopId,
+            message: failure.message,
+          ));
+          return;
+        }
+        if (failure is DeviceNotEnrolledFailure) {
+          emit(OrdersEnrollmentRequired(
+            workshopId: event.workshopId,
+            message: failure.message,
+          ));
+          return;
+        }
+
+        emit(OrdersError(_mapFailure(failure)));
+      },
       (orders) =>
           emit(OrdersLoaded(orders: orders, workshopId: event.workshopId)),
     );
@@ -60,8 +77,31 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
     );
 
     result.fold(
-      (failure) =>
-          emit(OrdersError(_mapFailure(failure), stale: current)),
+      (failure) {
+        if (failure is DeviceRevokedFailure) {
+          emit(OrdersDeviceRevoked(
+            workshopId: event.workshopId,
+            message: failure.message,
+          ));
+          return;
+        }
+        if (failure is DeviceNotEnrolledFailure) {
+          emit(OrdersEnrollmentRequired(
+            workshopId: event.workshopId,
+            message: failure.message,
+          ));
+          return;
+        }
+        if (failure is DeviceNotEnrolledFailure) {
+          emit(OrdersEnrollmentRequired(
+            workshopId: event.workshopId,
+            message: failure.message,
+          ));
+          return;
+        }
+
+        emit(OrdersError(_mapFailure(failure), stale: current));
+      },
       (orders) =>
           emit(OrdersLoaded(orders: orders, workshopId: event.workshopId)),
     );
@@ -71,6 +111,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         NetworkFailure() => 'Sin conexión. Mostrando datos guardados.',
         SessionExpiredFailure() =>
           'Tu sesión ha expirado. Inicia sesión nuevamente.',
+        DeviceNotEnrolledFailure(:final message) => message,
         ServerFailure(:final message) => message,
         _ => 'Error al cargar las órdenes.',
       };

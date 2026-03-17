@@ -58,34 +58,59 @@ class _WorkshopDetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<WorkshopsBloc, WorkshopsState>(
-      builder: (context, workshopsState) {
-        // Buscar el taller en el estado del bloc
-        final workshop = _findWorkshop(workshopsState);
+    return BlocListener<OrdersBloc, OrdersState>(
+      listener: (context, ordersState) {
+        if (ordersState is OrdersDeviceRevoked) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(ordersState.message),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
+        if (ordersState is OrdersEnrollmentRequired) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(ordersState.message),
+              backgroundColor: AppColors.warning,
+            ),
+          );
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(workshop?.name ?? 'Taller'),
-            actions: [
-              // Acceso a registro de operación — solo con permiso
-              PermissionWidget(
-                permission: AppPermissions.operationsCreate,
-                child: IconButton(
-                  icon: const Icon(Icons.qr_code_scanner),
-                  tooltip: 'Registrar operación',
-                  onPressed: () => context.push(
-                    AppRoutes.scanner,
-                    extra: ScannerContext(workshopId: workshopId),
+          context.push(
+            AppRoutes.scanner,
+            extra: ScannerContext(workshopId: workshopId),
+          );
+        }
+      },
+      child: BlocBuilder<WorkshopsBloc, WorkshopsState>(
+        builder: (context, workshopsState) {
+          // Buscar el taller en el estado del bloc
+          final workshop = _findWorkshop(workshopsState);
+
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(workshop?.name ?? 'Taller'),
+              actions: [
+                // Acceso a registro de operación — solo con permiso
+                PermissionWidget(
+                  permission: AppPermissions.operationsCreate,
+                  child: IconButton(
+                    icon: const Icon(Icons.qr_code_scanner),
+                    tooltip: 'Registrar operación',
+                    onPressed: () => context.push(
+                      AppRoutes.scanner,
+                      extra: ScannerContext(workshopId: workshopId),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          body: workshop == null
-              ? const Center(child: CircularProgressIndicator())
-              : _WorkshopBody(workshop: workshop),
-        );
-      },
+              ],
+            ),
+            body: workshop == null
+                ? const Center(child: CircularProgressIndicator())
+                : _WorkshopBody(workshop: workshop),
+          );
+        },
+      ),
     );
   }
 
@@ -341,6 +366,23 @@ class _OrdersSection extends StatelessWidget {
           OrdersLoaded(:final orders) => _OrdersList(
               orders: orders,
               workshopId: workshopId,
+            ),
+          OrdersDeviceRevoked(:final message) => EmptyStateWidget(
+              icon: Icons.lock_outline,
+              title: 'Dispositivo revocado',
+              subtitle: message,
+              actionLabel: 'Contactar administrador',
+              onAction: () {},
+            ),
+          OrdersEnrollmentRequired(:final message) => EmptyStateWidget(
+              icon: Icons.qr_code_2,
+              title: 'Dispositivo no enrolado',
+              subtitle: message,
+              actionLabel: 'Escanear QR de vinculación',
+              onAction: () => context.push(
+                AppRoutes.scanner,
+                extra: ScannerContext(workshopId: workshopId),
+              ),
             ),
           OrdersError(:final message, :final stale) =>
             stale != null && stale.isNotEmpty

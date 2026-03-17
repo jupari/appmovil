@@ -138,10 +138,22 @@ class ApiClient {
   }
 
   AppException _handleHttpError(Response response) {
+    final data = response.data;
+    final errorCode = data is Map<String, dynamic>
+        ? data['code'] as String?
+        : null;
+
     switch (response.statusCode ?? 0) {
       case 401:
         return const SessionExpiredException();
       case 403:
+        if (errorCode == 'DEVICE_NOT_ENROLLED' ||
+            errorCode == 'DEVICE_UUID_REQUIRED') {
+          return const DeviceNotEnrolledException();
+        }
+        if (errorCode == 'DEVICE_REVOKED') {
+          return const DeviceRevokedException();
+        }
         return const UnauthorizedException();
       case 422:
         final errors = _parseValidationErrors(response.data);

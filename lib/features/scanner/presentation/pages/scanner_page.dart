@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'package:sysworks_talleres/core/config/app_config.dart';
+import 'package:sysworks_talleres/core/di/injection_container.dart';
+import 'package:sysworks_talleres/features/workshops/domain/repositories/workshops_repository.dart';
 import 'package:sysworks_talleres/app/router/route_args.dart';
 import 'package:sysworks_talleres/app/router/route_guards.dart';
 
@@ -37,15 +42,24 @@ class _ScannerPageState extends State<ScannerPage> {
     super.dispose();
   }
 
-  void _onDetect(BarcodeCapture capture) {
+  Future<void> _onDetect(BarcodeCapture capture) async {
     if (_hasScanned) return;
     final barcode = capture.barcodes.firstOrNull;
     if (barcode?.rawValue == null) return;
 
     setState(() => _hasScanned = true);
-    _controller.stop();
+    await _controller.stop();
 
     final rawValue = barcode!.rawValue!;
+
+    final pairingToken = _extractPairingToken(rawValue);
+    if (AppConfig.enableWorkshopPairing && pairingToken != null) {
+      await _handlePairing(pairingToken);
+      return;
+    }
+
+    if (!mounted) return;
+
     final ctx = widget.scannerContext;
 
     if (ctx == null) {
@@ -61,6 +75,42 @@ class _ScannerPageState extends State<ScannerPage> {
         orderId: ctx.orderId,
         scannedCode: rawValue,
       ),
+    );
+  }
+
+  String? _extractPairingToken(String rawValue) {
+    if (!rawValue.startsWith('swt://pair')) return null;
+
+    final uri = Uri.tryParse(rawValue);
+    final token = uri?.queryParameters['token'];
+    if (token == null || token.trim().isEmpty) return null;
+
+    return token.trim();
+  }
+
+  Future<void> _handlePairing(String pairingToken) async {
+    final result = await sl<WorkshopsRepository>().pairDeviceByToken(pairingToken);
+
+    result.fold(
+      (failure) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failure.message)),
+        );
+
+        setState(() => _hasScanned = false);
+        unawaited(_controller.start());
+      },
+      (_) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dispositivo vinculado correctamente.')),
+        );
+
+        context.pop();
+      },
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:logger/logger.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:sysworks_talleres/core/constants/api_endpoints.dart';
+import 'package:sysworks_talleres/core/error/exceptions.dart';
 import 'package:sysworks_talleres/core/network/api_client.dart';
 import 'package:sysworks_talleres/core/network/network_info.dart';
 import 'package:sysworks_talleres/core/sync/domain/entities/sync_item.dart';
@@ -17,19 +18,23 @@ class SyncResult {
   final int failed;
   final bool wasOffline;
   final bool nothingToSync;
+  final bool deviceNotEnrolled;
+  final bool deviceRevoked;
 
   const SyncResult({
     required this.synced,
     required this.failed,
     this.wasOffline = false,
     this.nothingToSync = false,
+    this.deviceNotEnrolled = false,
+    this.deviceRevoked = false,
   });
 
   factory SyncResult.offline() =>
-      const SyncResult(synced: 0, failed: 0, wasOffline: true);
+      const SyncResult(synced: 0, failed: 0, wasOffline: true, deviceNotEnrolled: false, deviceRevoked: false);
 
   factory SyncResult.empty() =>
-      const SyncResult(synced: 0, failed: 0, nothingToSync: true);
+      const SyncResult(synced: 0, failed: 0, nothingToSync: true, deviceNotEnrolled: false, deviceRevoked: false);
 
   bool get hasSuccess => synced > 0;
   bool get allFailed => failed > 0 && synced == 0;
@@ -112,6 +117,8 @@ class SyncManager {
 
     int synced = 0;
     int failed = 0;
+    bool deviceNotEnrolled = false;
+    bool deviceRevoked = false;
 
     // ─── Operaciones ────────────────────────────────────────────────────────
     final operations =
@@ -124,6 +131,8 @@ class SyncManager {
       );
       synced += r.synced;
       failed += r.failed;
+      deviceNotEnrolled = deviceNotEnrolled || r.deviceNotEnrolled;
+      deviceRevoked = deviceRevoked || r.deviceRevoked;
     }
 
     // ─── Prendas dañadas ─────────────────────────────────────────────────────
@@ -137,17 +146,24 @@ class SyncManager {
       );
       synced += r.synced;
       failed += r.failed;
+      deviceNotEnrolled = deviceNotEnrolled || r.deviceNotEnrolled;
+      deviceRevoked = deviceRevoked || r.deviceRevoked;
     }
 
     // ─── Evidencias (upload individual, se gestiona en Fase 9) ──────────────
 
     _logger.i('[SyncManager] Done — synced=$synced, failed=$failed');
-    return SyncResult(synced: synced, failed: failed);
+    return SyncResult(
+      synced: synced,
+      failed: failed,
+      deviceNotEnrolled: deviceNotEnrolled,
+      deviceRevoked: deviceRevoked,
+    );
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
 
-  Future<({int synced, int failed})> _syncBatch({
+  Future<({int synced, int failed, bool deviceNotEnrolled, bool deviceRevoked})> _syncBatch({
     required List<SyncItem> items,
     required String endpoint,
     required String payloadKey,
@@ -172,14 +188,28 @@ class SyncManager {
       for (final item in items) {
         await _repo.markCompleted(item.id);
       }
-      return (synced: items.length, failed: 0);
+      return (synced: items.length, failed: 0, deviceNotEnrolled: false, deviceRevoked: false);
+    } on DeviceNotEnrolledException catch (e, stack) {
+      debugPrint('[SyncManager] ENROLLMENT REQUIRED $endpoint: $e');
+      _logger.w('[SyncManager] Enrollment required in $endpoint: $e\n$stack');
+      for (final item in items) {
+        await _repo.markFailed(item.id, e.toString());
+      }
+      return (synced: 0, failed: items.length, deviceNotEnrolled: true, deviceRevoked: false);
+    } on DeviceRevokedException catch (e, stack) {
+      debugPrint('[SyncManager] DEVICE REVOKED $endpoint: $e');
+      _logger.w('[SyncManager] Device revoked in $endpoint: $e\n$stack');
+      for (final item in items) {
+        await _repo.markFailed(item.id, e.toString());
+      }
+      return (synced: 0, failed: items.length, deviceNotEnrolled: false, deviceRevoked: true);
     } catch (e, stack) {
       debugPrint('[SyncManager] ERROR $endpoint: $e');
       _logger.e('[SyncManager] Batch $endpoint failed: $e\n$stack');
       for (final item in items) {
         await _repo.markFailed(item.id, e.toString());
       }
-      return (synced: 0, failed: items.length);
+      return (synced: 0, failed: items.length, deviceNotEnrolled: false, deviceRevoked: false);
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:sysworks_talleres/core/sync/sync_manager.dart';
+import 'package:sysworks_talleres/core/error/failures.dart';
 import 'package:sysworks_talleres/features/catalog/domain/entities/activity.dart';
 import 'package:sysworks_talleres/features/catalog/domain/entities/workshop_operator.dart';
 import 'package:sysworks_talleres/features/catalog/domain/usecases/get_activities_usecase.dart';
@@ -45,6 +46,24 @@ class OperationRegistrationBloc
         await _ordersRepo.getWorkshopOperators(event.workshopId);
     final ordersResult =
         await _ordersRepo.getOrdersByWorkshop(event.workshopId);
+
+    final requiresRevocation = ordersResult.fold(
+      (failure) => failure is DeviceRevokedFailure,
+      (_) => false,
+    );
+    if (requiresRevocation) {
+      emit(OperationRegistrationDeviceRevoked(workshopId: event.workshopId));
+      return;
+    }
+
+    final requiresEnrollment = ordersResult.fold(
+      (failure) => failure is DeviceNotEnrolledFailure,
+      (_) => false,
+    );
+    if (requiresEnrollment) {
+      emit(OperationRegistrationEnrollmentRequired(workshopId: event.workshopId));
+      return;
+    }
 
     // Si falla catálogo (sin caché y sin conexión), mostrar error
     if (activitiesResult.isLeft() && operatorsResult.isLeft()) {
@@ -107,7 +126,7 @@ class OperationRegistrationBloc
   /// Soporta:
   ///  - `swt://op/{id}` — código QR propio de SysWorks
   ///  - Número plano — id numérico directo
-  int? _resolveActivityFromCode(String code, List activities) {
+  int? _resolveActivityFromCode(String code, List<Activity> activities) {
     int? id;
 
     if (code.startsWith('swt://op/')) {
@@ -149,6 +168,17 @@ class OperationRegistrationBloc
 
       // Intentar sincronizar de inmediato (offline-first: puede fallar)
       final result = await _syncManager.processQueue();
+
+      if (result.deviceRevoked) {
+        emit(OperationRegistrationDeviceRevoked(workshopId: ready.workshopId));
+        return;
+      }
+
+      if (result.deviceNotEnrolled) {
+        emit(OperationRegistrationEnrollmentRequired(workshopId: ready.workshopId));
+        return;
+      }
+
       emit(OperationRegistrationSuccess(
         wasOffline: result.wasOffline || result.allFailed,
       ));

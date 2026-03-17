@@ -51,6 +51,12 @@ class AuthInterceptor extends Interceptor {
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
     }
+
+    final deviceUuid = await _secureStorage.getDeviceUuid();
+    if (deviceUuid != null && deviceUuid.trim().isNotEmpty) {
+      options.headers['X-Device-UUID'] = deviceUuid.trim();
+    }
+
     handler.next(options);
   }
 

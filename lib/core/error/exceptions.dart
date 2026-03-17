@@ -19,6 +19,16 @@ final class UnauthorizedException extends AppException {
       : super('Sin autorización.');
 }
 
+final class DeviceNotEnrolledException extends AppException {
+  const DeviceNotEnrolledException()
+      : super('Dispositivo no enrolado en el taller.');
+}
+
+final class DeviceRevokedException extends AppException {
+  const DeviceRevokedException()
+      : super('Dispositivo revocado o inactivo. Contacta a tu administrador.');
+}
+
 final class NetworkException extends AppException {
   const NetworkException()
       : super('Sin conexión a internet.');

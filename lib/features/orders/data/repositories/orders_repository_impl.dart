@@ -45,6 +45,10 @@ class OrdersRepositoryImpl implements OrdersRepository {
       return Right(orders);
     } on SessionExpiredException {
       return const Left(SessionExpiredFailure());
+    } on DeviceRevokedException {
+      return const Left(DeviceRevokedFailure());
+    } on DeviceNotEnrolledException {
+      return const Left(DeviceNotEnrolledFailure());
     } on UnauthorizedException {
       return const Left(UnauthorizedFailure());
     } on AppException catch (e) {
@@ -64,6 +68,10 @@ class OrdersRepositoryImpl implements OrdersRepository {
       return Right(order);
     } on SessionExpiredException {
       return const Left(SessionExpiredFailure());
+    } on DeviceRevokedException {
+      return const Left(DeviceRevokedFailure());
+    } on DeviceNotEnrolledException {
+      return const Left(DeviceNotEnrolledFailure());
     } on AppException catch (e) {
       return Left(ServerFailure(e.message));
     }
@@ -82,6 +90,8 @@ class OrdersRepositoryImpl implements OrdersRepository {
       return Right(order);
     } on SessionExpiredException {
       return const Left(SessionExpiredFailure());
+    } on DeviceNotEnrolledException {
+      return const Left(DeviceNotEnrolledFailure());
     } on ValidationException catch (e) {
       return Left(ServerFailure(e.message));
     } on AppException catch (e) {
@@ -101,6 +111,8 @@ class OrdersRepositoryImpl implements OrdersRepository {
       return Right(operators);
     } on SessionExpiredException {
       return const Left(SessionExpiredFailure());
+    } on DeviceNotEnrolledException {
+      return const Left(DeviceNotEnrolledFailure());
     } on AppException catch (e) {
       return Left(ServerFailure(e.message));
     }

@@ -43,6 +43,34 @@ final class OrdersError extends OrdersState {
   List<Object?> get props => [message, stale];
 }
 
+final class OrdersEnrollmentRequired extends OrdersState {
+  final int workshopId;
+  final String message;
+
+  const OrdersEnrollmentRequired({
+    required this.workshopId,
+    this.message =
+        'Este dispositivo no está enrolado. Escanea el QR de vinculación para continuar.',
+  });
+
+  @override
+  List<Object?> get props => [workshopId, message];
+}
+
+final class OrdersDeviceRevoked extends OrdersState {
+  final int workshopId;
+  final String message;
+
+  const OrdersDeviceRevoked({
+    required this.workshopId,
+    this.message =
+        'Dispositivo revocado o inactivo. Contacta a tu administrador para reactivar el acceso.',
+  });
+
+  @override
+  List<Object?> get props => [workshopId, message];
+}
+
 /// Mientras se envía el PATCH de cambio de estado.
 final class OrdersUpdatingStatus extends OrdersState {
   final List<ProductionOrder> current;

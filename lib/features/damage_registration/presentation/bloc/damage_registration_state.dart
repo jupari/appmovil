@@ -82,3 +82,32 @@ final class DamageRegistrationError extends DamageRegistrationState {
   @override
   List<Object?> get props => [message];
 }
+
+final class DamageRegistrationEnrollmentRequired
+    extends DamageRegistrationState {
+  final int workshopId;
+  final String message;
+
+  const DamageRegistrationEnrollmentRequired({
+    required this.workshopId,
+    this.message =
+        'Este dispositivo no está enrolado. Escanea el QR de vinculación para continuar.',
+  });
+
+  @override
+  List<Object?> get props => [workshopId, message];
+}
+
+final class DamageRegistrationDeviceRevoked extends DamageRegistrationState {
+  final int workshopId;
+  final String message;
+
+  const DamageRegistrationDeviceRevoked({
+    required this.workshopId,
+    this.message =
+        'Dispositivo revocado o inactivo. Contacta a tu administrador para reactivar el acceso.',
+  });
+
+  @override
+  List<Object?> get props => [workshopId, message];
+}

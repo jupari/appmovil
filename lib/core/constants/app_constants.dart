@@ -13,6 +13,7 @@ abstract final class AppConstants {
   static const String kUserPermissions = 'user_permissions';
   static const String kLastSyncAt = 'last_sync_at';
   static const String kBiometricEnabled = 'biometric_enabled';
+  static const String kDeviceUuid = 'device_uuid';
 
   // ─── Claves para SharedPreferences ───────────────────────────────────────
   static const String kSelectedWorkshopId = 'selected_workshop_id';

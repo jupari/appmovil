@@ -116,6 +116,17 @@ class DamageRegistrationBloc
       );
 
       final result = await _syncManager.processQueue();
+
+      if (result.deviceRevoked) {
+        emit(DamageRegistrationDeviceRevoked(workshopId: ready.workshopId));
+        return;
+      }
+
+      if (result.deviceNotEnrolled) {
+        emit(DamageRegistrationEnrollmentRequired(workshopId: ready.workshopId));
+        return;
+      }
+
       emit(DamageRegistrationSuccess(
         wasOffline: result.wasOffline || result.allFailed,
       ));

@@ -16,6 +16,7 @@ abstract final class ApiEndpoints {
 
   // ─── Talleres ─────────────────────────────────────────────────────────────
   static const String workshops = '/workshops';
+  static const String workshopsPair = '/workshops/pair';
   static String workshopDetail(int id) => '/workshops/$id';
   static String workshopOperators(int id) => '/workshops/$id/operators';
   static String workshopOrders(int id) => '/workshops/$id/orders';
@@ -45,6 +46,9 @@ abstract final class ApiEndpoints {
   static const String operators = '/catalog/operators';
   static const String garmentReferences = '/catalog/garment-references';
   static const String damageCatalog = '/catalog/damage-types';
+
+  // ─── Dispositivo ──────────────────────────────────────────────────────────
+  static const String deviceStatus = '/device/status';
 
   // ─── Perfil ───────────────────────────────────────────────────────────────
   static const String profile = '/profile';

@@ -51,6 +51,28 @@ class _OrderDetailView extends StatelessWidget {
       ),
       body: BlocConsumer<OrdersBloc, OrdersState>(
         listener: (context, state) {
+          if (state is OrdersDeviceRevoked) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.error,
+              ),
+            );
+          }
+          if (state is OrdersEnrollmentRequired) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.warning,
+              ),
+            );
+
+            context.push(
+              AppRoutes.scanner,
+              extra: ScannerContext(workshopId: workshopId),
+            );
+          }
+
           if (state is OrdersStatusUpdateFailed) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -61,6 +83,61 @@ class _OrderDetailView extends StatelessWidget {
           }
         },
         builder: (context, state) {
+          if (state is OrdersDeviceRevoked) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.lock_outline,
+                        size: 64, color: AppColors.error),
+                    const SizedBox(height: 16),
+                    Text('Dispositivo revocado',
+                        style: AppTypography.titleLarge),
+                    const SizedBox(height: 8),
+                    Text(
+                      state.message,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.neutral600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          if (state is OrdersEnrollmentRequired) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.qr_code_2,
+                        size: 56, color: AppColors.neutral400),
+                    const SizedBox(height: 16),
+                    Text(
+                      state.message,
+                      style: AppTypography.bodyMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: () => context.push(
+                        AppRoutes.scanner,
+                        extra: ScannerContext(workshopId: workshopId),
+                      ),
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: const Text('Vincular dispositivo'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
           final order = _findOrder(state);
 
           if (order == null) {

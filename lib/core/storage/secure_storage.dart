@@ -46,6 +46,13 @@ class SecureStorageService {
   Future<String?> getPermissions() =>
       _storage.read(key: AppConstants.kUserPermissions);
 
+    // ─── Dispositivo ─────────────────────────────────────────────────────────
+    Future<void> saveDeviceUuid(String uuid) =>
+      _storage.write(key: AppConstants.kDeviceUuid, value: uuid);
+
+    Future<String?> getDeviceUuid() =>
+      _storage.read(key: AppConstants.kDeviceUuid);
+
   // ─── Sync ─────────────────────────────────────────────────────────────────
   Future<void> saveLastSyncAt(String isoDate) =>
       _storage.write(key: AppConstants.kLastSyncAt, value: isoDate);
@@ -74,6 +81,7 @@ class SecureStorageService {
       _storage.delete(key: AppConstants.kUserRole),
       _storage.delete(key: AppConstants.kUserPermissions),
       _storage.delete(key: AppConstants.kLastSyncAt),
+      _storage.delete(key: AppConstants.kDeviceUuid),
     ]);
   }
 
